@@ -1,0 +1,2545 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#050a14" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <title>J.A.R.V.I.S. — Personal AI Assistant</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- QR Code Generator for Desktop-to-Phone UPI & Call Handoff -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            jarvis: {
+              bg: '#050a14',
+              panel: '#0b1324',
+              surface: '#111c33',
+              border: '#1e3252',
+              cyan: '#22d3ee',
+              blue: '#0ea5e9',
+              amber: '#f59e0b',
+              emerald: '#10b981',
+              rose: '#f43f5e',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    /* Custom Jarvis HUD Glow, Scrollbars & Subtle Motion */
+    body {
+      background-color: #050a14;
+      background-image:
+        radial-gradient(circle at 18% 12%, rgba(14, 165, 233, 0.12), transparent 36%),
+        radial-gradient(circle at 85% 85%, rgba(34, 211, 238, 0.08), transparent 40%),
+        linear-gradient(rgba(30, 50, 82, 0.14) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(30, 50, 82, 0.14) 1px, transparent 1px);
+      background-size: 100% 100%, 100% 100%, 36px 36px, 36px 36px;
+      color: #e2e8f0;
+      overscroll-behavior-y: none;
+    }
+
+    .glass-panel {
+      background: rgba(11, 19, 36, 0.82);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(56, 189, 248, 0.16);
+    }
+
+    .hud-glow {
+      box-shadow: 0 0 24px rgba(34, 211, 238, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+    }
+
+    .mic-pulse {
+      animation: micPulse 1.5s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+    }
+
+    @keyframes micPulse {
+      0%, 100% {
+        box-shadow: 0 0 0 0 rgba(34, 211, 238, 0.55), 0 0 20px rgba(34, 211, 238, 0.45);
+      }
+      50% {
+        box-shadow: 0 0 0 14px rgba(34, 211, 238, 0), 0 0 32px rgba(34, 211, 238, 0.75);
+      }
+    }
+
+    .custom-scroll::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: rgba(5, 10, 20, 0.4);
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: rgba(56, 189, 248, 0.25);
+      border-radius: 9999px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb:hover {
+      background: rgba(56, 189, 248, 0.45);
+    }
+
+    /* QR Code container polish */
+    .qr-box img, .qr-box canvas {
+      margin: 0 auto;
+      border-radius: 8px;
+    }
+  </style>
+</head>
+
+<body class="font-sans antialiased min-h-screen h-[100dvh] flex flex-col overflow-hidden selection:bg-cyan-500/30 selection:text-cyan-100">
+
+  <!-- Toast Notification Banner (Replaces native alert()) -->
+  <div id="toastContainer" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 flex flex-col items-center gap-2 pointer-events-none w-[92%] max-w-md"></div>
+
+  <!-- Top HUD Navigation Bar -->
+  <header class="glass-panel border-b border-cyan-500/20 px-3 sm:px-5 py-2.5 flex items-center justify-between gap-2 shrink-0 z-30">
+    <div class="flex items-center gap-2.5 min-w-0">
+      <!-- Mini Arc Reactor Emblem -->
+      <div class="relative w-9 h-9 rounded-full bg-cyan-500/10 border border-cyan-400/50 flex items-center justify-center shrink-0 shadow-[0_0_15px_rgba(34,211,238,0.28)]">
+        <div class="w-4 h-4 rounded-full bg-cyan-400/80 shadow-[0_0_12px_#22d3ee]"></div>
+        <div class="absolute inset-1 rounded-full border border-dashed border-cyan-300/40 animate-[spin_14s_linear_infinite]"></div>
+      </div>
+      <div class="min-w-0">
+        <div class="flex items-center gap-2">
+          <h1 class="text-sm sm:text-base font-bold tracking-[0.18em] text-cyan-100 truncate">J.A.R.V.I.S.</h1>
+          <span id="statusBadge" class="hidden sm:inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-mono font-medium bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+            ONLINE
+          </span>
+        </div>
+        <p class="text-[11px] text-slate-400 font-mono truncate">PERSONAL AI • CALL • YOUTUBE • UPI</p>
+      </div>
+    </div>
+
+    <!-- Right Controls -->
+    <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+      <!-- Platform Mode Pill (Auto-detected; click to toggle Android / Laptop simulation) -->
+      <button id="platformToggleBtn" type="button" title="Detected device mode (tap to switch Android / Laptop view)"
+        class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-mono font-medium bg-slate-900/90 hover:bg-slate-800 border border-cyan-500/25 text-cyan-300 transition active:scale-95">
+        <span id="platformIcon">💻</span>
+        <span id="platformLabel" class="hidden xs:inline sm:inline">LAPTOP</span>
+      </button>
+
+      <!-- Speech Output Toggle -->
+      <button id="ttsToggleBtn" type="button" title="Toggle Jarvis Voice Output"
+        class="p-2 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-700/70 text-cyan-300 transition active:scale-95"
+        aria-label="Toggle voice output">
+        <svg id="ttsIconOn" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5z"></path>
+          <path stroke-linecap="round" stroke-linejoin="round" d="M15.54 8.46a5 5 0 010 7.07M19.07 4.93a10 10 0 010 14.14"></path>
+        </svg>
+        <svg id="ttsIconOff" class="w-4 h-4 hidden text-slate-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5zM23 9l-6 6M17 9l6 6"></path>
+        </svg>
+      </button>
+
+      <!-- Mobile Vault Drawer Trigger -->
+      <button id="openVaultBtn" type="button" title="Contacts & UPI Vault"
+        class="lg:hidden flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-400/35 text-cyan-200 text-xs font-medium transition active:scale-95">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"></path>
+        </svg>
+        <span>Vault</span>
+      </button>
+
+      <!-- Settings Modal Trigger -->
+      <button id="openSettingsBtn" type="button" title="Jarvis Settings & Security"
+        class="p-2 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-700/70 text-slate-300 hover:text-cyan-300 transition active:scale-95"
+        aria-label="Open settings">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path>
+          <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Workspace Layout -->
+  <div class="flex-1 flex overflow-hidden relative max-w-[1600px] w-full mx-auto">
+
+    <!-- LEFT / MAIN: Jarvis Core Visualizer + Chat & Command Console -->
+    <main class="flex-1 flex flex-col min-w-0 h-full overflow-hidden">
+
+      <!-- Compact Core HUD Visualizer Strip -->
+      <section class="px-3 sm:px-5 pt-3 pb-2 shrink-0">
+        <div class="glass-panel hud-glow rounded-2xl p-3 sm:p-4 flex flex-col sm:flex-row items-center gap-3 sm:gap-5">
+          <!-- Responsive Arc Reactor / Audio Canvas -->
+          <div id="visualizerContainer" class="relative w-24 h-24 sm:w-28 sm:h-28 shrink-0 flex items-center justify-center cursor-pointer group" title="Tap to speak to Jarvis">
+            <canvas id="jarvisCanvas" class="w-full h-full block"></canvas>
+            <div class="absolute inset-0 flex items-center justify-center pointer-events-none">
+              <span id="coreStateText" class="text-[9px] font-mono font-bold tracking-widest text-cyan-200 uppercase drop-shadow">READY</span>
+            </div>
+          </div>
+
+          <!-- Telemetry & Quick Command Chips -->
+          <div class="flex-1 min-w-0 w-full text-center sm:text-left">
+            <div class="flex flex-wrap items-center justify-center sm:justify-between gap-2 mb-2">
+              <div>
+                <p id="assistantHeadline" class="text-sm sm:text-base font-semibold text-slate-100">
+                  Good afternoon. Systems calibrated.
+                </p>
+                <p id="interimTranscript" class="text-xs font-mono text-cyan-300/80 min-h-[1rem] truncate">
+                  Tap the mic, say "Hey Jarvis", or type a command below.
+                </p>
+              </div>
+              <div class="flex items-center gap-1.5 flex-wrap justify-center">
+                <!-- Quick Voice Persona Switcher Pill -->
+                <button id="personaPickerBtn" type="button" title="Switch Jarvis Voice Persona"
+                  class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-mono border border-cyan-500/35 bg-cyan-500/10 text-cyan-200 hover:bg-cyan-500/20 transition active:scale-95">
+                  <span id="personaPillIcon">🎩</span>
+                  <span id="personaPillName">Classic J.A.R.V.I.S.</span>
+                  <span class="text-[9px] opacity-70">▾</span>
+                </button>
+                <!-- Hands-Free Wake Word Toggle -->
+                <button id="wakeWordBtn" type="button"
+                  class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-mono border border-slate-700 bg-slate-900/80 text-slate-300 hover:border-cyan-400/50 hover:text-cyan-200 transition active:scale-95">
+                  <span id="wakeDot" class="w-2 h-2 rounded-full bg-slate-500"></span>
+                  <span id="wakeLabel">Wake: OFF</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Quick One-Tap Starter Prompts -->
+            <div class="flex items-center gap-1.5 overflow-x-auto custom-scroll pb-1">
+              <button type="button" data-quick-cmd="Call Mom"
+                class="shrink-0 px-3 py-1.5 rounded-xl bg-slate-900/90 hover:bg-cyan-500/15 border border-slate-700/80 hover:border-cyan-400/40 text-xs text-slate-200 transition active:scale-95">
+                📞 Call Mom
+              </button>
+              <button type="button" data-quick-cmd="Open YouTube and search for A.R. Rahman live"
+                class="shrink-0 px-3 py-1.5 rounded-xl bg-slate-900/90 hover:bg-rose-500/15 border border-slate-700/80 hover:border-rose-400/40 text-xs text-slate-200 transition active:scale-95">
+                ▶️ YouTube: A.R. Rahman
+              </button>
+              <button type="button" data-quick-cmd="Pay 150 rupees to Chai Corner via UPI for tea"
+                class="shrink-0 px-3 py-1.5 rounded-xl bg-slate-900/90 hover:bg-emerald-500/15 border border-slate-700/80 hover:border-emerald-400/40 text-xs text-slate-200 transition active:scale-95">
+                💸 UPI Pay ₹150 to Chai Corner
+              </button>
+              <button type="button" data-quick-cmd="Pay 500 to Karthik via UPI for dinner split"
+                class="shrink-0 px-3 py-1.5 rounded-xl bg-slate-900/90 hover:bg-amber-500/15 border border-slate-700/80 hover:border-amber-400/40 text-xs text-slate-200 transition active:scale-95">
+                ⚡ Pay ₹500 to Karthik
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Live Chat & Execution Cards Stream -->
+      <section id="chatStream" class="flex-1 overflow-y-auto custom-scroll px-3 sm:px-5 py-2 space-y-3.5">
+        <!-- Messages & Interactive Action Cards render here dynamically -->
+      </section>
+
+      <!-- Bottom Input & Push-to-Talk Dock -->
+      <footer class="p-3 sm:px-5 sm:pb-4 pt-2 shrink-0 bg-gradient-to-t from-[#050a14] via-[#050a14]/95 to-transparent">
+        <form id="commandForm" class="glass-panel rounded-2xl p-2 flex items-center gap-2 border border-cyan-500/25 shadow-lg">
+          <!-- Push-to-Talk Microphone Button -->
+          <button id="micBtn" type="button"
+            class="w-11 h-11 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-400/50 text-cyan-300 flex items-center justify-center shrink-0 transition active:scale-95"
+            title="Speak to Jarvis" aria-label="Speak to Jarvis">
+            <svg id="micIcon" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 1a3 3 0 00-3 3v8a3 3 0 006 0V4a3 3 0 00-3-3z"></path>
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19 10v2a7 7 0 01-14 0v-2M12 19v4M8 23h8"></path>
+            </svg>
+          </button>
+
+          <!-- Command Text Input -->
+          <input id="commandInput" type="text" autocomplete="off"
+            placeholder="Command Jarvis... (e.g., Call Karthik, Search YouTube, Pay ₹200 to Priya)"
+            class="flex-1 min-w-0 bg-transparent text-sm sm:text-[15px] text-slate-100 placeholder-slate-400 focus:outline-none px-1.5 py-2" />
+
+          <!-- Send Button -->
+          <button id="sendBtn" type="submit"
+            class="h-11 px-4 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-slate-950 font-semibold text-sm flex items-center gap-1.5 shrink-0 transition active:scale-95 shadow-[0_0_16px_rgba(14,165,233,0.35)]">
+            <span class="hidden sm:inline">Send</span>
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14M12 5l7 7-7 7"></path>
+            </svg>
+          </button>
+        </form>
+      </footer>
+    </main>
+
+    <!-- RIGHT SIDEBAR (Desktop) / SLIDE-OVER DRAWER (Mobile): Contacts, UPI Vault & Policy Log -->
+    <div id="vaultBackdrop" class="fixed inset-0 bg-black/70 backdrop-blur-sm z-40 hidden lg:hidden"></div>
+    <aside id="vaultDrawer"
+      class="fixed lg:static inset-y-0 right-0 z-50 w-[88vw] max-w-[380px] lg:w-[370px] xl:w-[400px] glass-panel border-l border-cyan-500/20 flex flex-col transform translate-x-full lg:translate-x-0 transition-transform duration-300 ease-out shrink-0">
+
+      <!-- Drawer Header -->
+      <div class="p-3.5 border-b border-cyan-500/15 flex items-center justify-between">
+        <div>
+          <h2 class="text-xs font-mono font-bold tracking-widest text-cyan-300 uppercase">Device Vault & Telemetry</h2>
+          <p class="text-[11px] text-slate-400">Stored locally on this device</p>
+        </div>
+        <button id="closeVaultBtn" type="button" class="lg:hidden p-2 rounded-xl bg-slate-800/80 text-slate-300 hover:text-white">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"></path>
+          </svg>
+        </button>
+      </div>
+
+      <!-- Vault Tabs -->
+      <div class="grid grid-cols-3 gap-1 p-2 border-b border-cyan-500/15 bg-slate-950/40">
+        <button type="button" data-vault-tab="contacts"
+          class="vault-tab-btn py-2 px-2 rounded-xl text-xs font-medium bg-cyan-500/20 text-cyan-200 border border-cyan-400/40 transition">
+          📞 Contacts
+        </button>
+        <button type="button" data-vault-tab="upi"
+          class="vault-tab-btn py-2 px-2 rounded-xl text-xs font-medium text-slate-400 hover:text-slate-200 border border-transparent transition">
+          💸 UPI Vault
+        </button>
+        <button type="button" data-vault-tab="logs"
+          class="vault-tab-btn py-2 px-2 rounded-xl text-xs font-medium text-slate-400 hover:text-slate-200 border border-transparent transition">
+          🛡️ Audit Log
+        </button>
+      </div>
+
+      <!-- TAB 1: Contacts Panel -->
+      <div id="tab-contacts" class="vault-tab-panel flex-1 flex flex-col overflow-hidden">
+        <div class="p-3 space-y-2 border-b border-slate-800/80">
+          <div class="flex gap-2">
+            <button id="toggleAddContactBtn" type="button"
+              class="flex-1 py-2 px-3 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-400/35 text-cyan-200 text-xs font-medium transition">
+              + Add Contact
+            </button>
+            <button id="importAndroidContactsBtn" type="button"
+              class="py-2 px-3 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-medium transition"
+              title="Import directly from Android Phone Contacts (Chrome Android)">
+              📱 Import
+            </button>
+          </div>
+
+          <!-- Inline Add Contact Form -->
+          <form id="addContactForm" class="hidden space-y-2 pt-2">
+            <input id="newContactName" type="text" required placeholder="Name (e.g., Rahul Sharma)"
+              class="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-xs text-slate-100 focus:border-cyan-400 focus:outline-none" />
+            <input id="newContactAlias" type="text" placeholder="Voice Alias (optional, e.g., Boss, Bro)"
+              class="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-xs text-slate-100 focus:border-cyan-400 focus:outline-none" />
+            <input id="newContactPhone" type="tel" required placeholder="Phone (e.g., +919876543210)"
+              class="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-xs font-mono text-slate-100 focus:border-cyan-400 focus:outline-none" />
+            <div class="flex gap-2">
+              <button type="submit" class="flex-1 py-2 rounded-xl bg-cyan-500 text-slate-950 font-semibold text-xs">Save Contact</button>
+              <button type="button" id="cancelAddContactBtn" class="px-3 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs">Cancel</button>
+            </div>
+          </form>
+        </div>
+
+        <div id="contactsList" class="flex-1 overflow-y-auto custom-scroll p-3 space-y-2"></div>
+      </div>
+
+      <!-- TAB 2: UPI Payee Vault Panel -->
+      <div id="tab-upi" class="vault-tab-panel hidden flex-1 flex flex-col overflow-hidden">
+        <div class="p-3 space-y-2 border-b border-slate-800/80">
+          <div class="flex items-center justify-between text-[11px] font-mono bg-emerald-500/10 border border-emerald-500/25 rounded-xl px-3 py-2 text-emerald-300">
+            <span>UPI Safety Cap</span>
+            <span id="vaultCapDisplay" class="font-bold">₹5,000 / txn</span>
+          </div>
+          <button id="toggleAddPayeeBtn" type="button"
+            class="w-full py-2 px-3 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/35 text-emerald-200 text-xs font-medium transition">
+            + Add Trusted UPI Payee
+          </button>
+
+          <!-- Inline Add Payee Form -->
+          <form id="addPayeeForm" class="hidden space-y-2 pt-2">
+            <input id="newPayeeName" type="text" required placeholder="Payee Name (e.g., Chai Corner)"
+              class="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-xs text-slate-100 focus:border-emerald-400 focus:outline-none" />
+            <input id="newPayeeVpa" type="text" required placeholder="UPI ID / VPA (e.g., chaicorner@okaxis)"
+              class="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-xs font-mono text-slate-100 focus:border-emerald-400 focus:outline-none" />
+            <div class="flex gap-2">
+              <button type="submit" class="flex-1 py-2 rounded-xl bg-emerald-500 text-slate-950 font-semibold text-xs">Save Payee</button>
+              <button type="button" id="cancelAddPayeeBtn" class="px-3 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs">Cancel</button>
+            </div>
+          </form>
+        </div>
+
+        <div id="payeesList" class="flex-1 overflow-y-auto custom-scroll p-3 space-y-2"></div>
+      </div>
+
+      <!-- TAB 3: Deterministic Audit Log -->
+      <div id="tab-logs" class="vault-tab-panel hidden flex-1 flex flex-col overflow-hidden">
+        <div class="p-3 border-b border-slate-800/80 flex items-center justify-between">
+          <span class="text-[11px] font-mono text-slate-400">POLICY & INTENT EVENTS</span>
+          <button id="clearLogsBtn" type="button" class="text-[11px] text-rose-400 hover:text-rose-300 font-mono">Clear</button>
+        </div>
+        <div id="auditLogList" class="flex-1 overflow-y-auto custom-scroll p-3 space-y-2 font-mono text-[11px]"></div>
+      </div>
+    </aside>
+  </div>
+
+  <!-- Settings & Security Modal -->
+  <div id="settingsModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+    <div class="glass-panel hud-glow rounded-2xl w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden border border-cyan-400/30">
+      <div class="p-4 border-b border-cyan-500/20 flex items-center justify-between">
+        <div>
+          <h3 class="text-sm font-bold tracking-wider text-cyan-200 uppercase">J.A.R.V.I.S. Configuration</h3>
+          <p class="text-xs text-slate-400">Voice, Android/Laptop Execution & Payment Guardrails</p>
+        </div>
+        <button id="closeSettingsBtn" type="button" class="p-2 rounded-xl bg-slate-800 text-slate-300 hover:text-white">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"></path>
+          </svg>
+        </button>
+      </div>
+
+      <div class="p-4 overflow-y-auto custom-scroll space-y-4 text-sm">
+        <!-- Language / Speech Recognition Locale -->
+        <div>
+          <label class="block text-xs font-mono text-cyan-300 mb-1.5 uppercase">Voice Recognition Language</label>
+          <select id="settingLocale" class="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2.5 text-sm text-slate-100 focus:border-cyan-400 focus:outline-none">
+            <option value="en-IN">English (India) — Best for Indian names & UPI</option>
+            <option value="hi-IN">Hindi / Hinglish (India)</option>
+            <option value="en-GB">English (UK — Classic Jarvis)</option>
+            <option value="en-US">English (US)</option>
+          </select>
+        </div>
+
+        <!-- Voice Output Engine -->
+        <div>
+          <label class="block text-xs font-mono text-cyan-300 mb-1.5 uppercase">Voice Synthesis Engine</label>
+          <select id="settingVoiceEngine" class="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2.5 text-sm text-slate-100 focus:border-cyan-400 focus:outline-none">
+            <option value="browser">Instant Browser TTS (Zero-latency, Offline)</option>
+            <option value="gemini">Gemini HD Neural Voice (Studio Quality Personas)</option>
+          </select>
+        </div>
+
+        <!-- Active Voice Persona -->
+        <div>
+          <label class="block text-xs font-mono text-cyan-300 mb-1.5 uppercase">Active Voice Persona</label>
+          <div class="flex gap-2">
+            <select id="settingPersona" class="flex-1 rounded-xl bg-slate-900 border border-slate-700 px-3 py-2.5 text-sm text-slate-100 focus:border-cyan-400 focus:outline-none">
+              <option value="jarvis">🎩 Classic J.A.R.V.I.S. (Refined British AI)</option>
+              <option value="friday">⚡ F.R.I.D.A.Y. (Sharp Tactical AI)</option>
+              <option value="desi">🇮🇳 Desi Buddy (Warm Indian Hinglish)</option>
+              <option value="commander">🎖️ Tactical Ops (Crisp Mission Control)</option>
+              <option value="zen">🌿 Zen Mentor (Calm & Soothing)</option>
+              <option value="sarcastic">🕶️ Rogue Sidekick (Dry Sci-Fi Wit)</option>
+            </select>
+            <button id="previewSettingPersonaBtn" type="button"
+              class="px-3.5 py-2 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-400/40 text-cyan-200 text-xs font-mono font-semibold shrink-0 transition active:scale-95">
+              🔊 Test
+            </button>
+          </div>
+          <p class="text-[11px] text-slate-400 mt-1">Changes both Jarvis's speaking voice and conversational personality.</p>
+        </div>
+
+        <!-- UPI Transaction Cap -->
+        <div>
+          <label class="block text-xs font-mono text-emerald-300 mb-1.5 uppercase">UPI Single-Transaction Safety Cap (₹)</label>
+          <input id="settingUpiCap" type="number" min="1" max="100000" step="50"
+            class="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2.5 text-sm font-mono text-slate-100 focus:border-emerald-400 focus:outline-none" />
+          <p class="text-[11px] text-slate-400 mt-1">Jarvis blocks any AI-proposed UPI payment above this hard limit.</p>
+        </div>
+
+        <!-- Auto-Launch YouTube Toggle -->
+        <div class="flex items-center justify-between gap-3 p-3 rounded-xl bg-slate-900/80 border border-slate-800">
+          <div>
+            <p class="text-xs font-semibold text-slate-200">Auto-Open YouTube Immediately</p>
+            <p class="text-[11px] text-slate-400">Opens YouTube search right away without waiting for a click (browser pop-up permission required).</p>
+          </div>
+          <input id="settingAutoYouTube" type="checkbox" class="w-5 h-5 accent-cyan-400 rounded cursor-pointer" />
+        </div>
+
+        <!-- UI Sound Effects Toggle -->
+        <div class="flex items-center justify-between gap-3 p-3 rounded-xl bg-slate-900/80 border border-slate-800">
+          <div>
+            <p class="text-xs font-semibold text-slate-200">HUD Sound Effects</p>
+            <p class="text-[11px] text-slate-400">Subtle sci-fi audio cues when listening and executing tools.</p>
+          </div>
+          <input id="settingSfx" type="checkbox" class="w-5 h-5 accent-cyan-400 rounded cursor-pointer" />
+        </div>
+
+        <!-- Optional Standalone API Key (only for exporting outside Canvas) -->
+        <div class="p-3 rounded-xl bg-slate-900/80 border border-slate-800 space-y-1.5">
+          <label class="block text-xs font-mono text-slate-300 uppercase">Optional Custom Gemini API Key (Standalone Export)</label>
+          <input id="settingCustomApiKey" type="password" placeholder="Leave blank in Canvas preview (auto-connected)"
+            class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-xs font-mono text-slate-200 focus:border-cyan-400 focus:outline-none" />
+          <p class="text-[11px] text-slate-400">
+            Leave empty here. If you download this file to host on your phone/laptop privately, paste your Gemini API key here (stored only in your browser).
+          </p>
+        </div>
+
+        <!-- Android & Laptop Install Guide -->
+        <div class="p-3 rounded-xl bg-cyan-500/10 border border-cyan-500/25 text-xs text-cyan-100 space-y-1">
+          <p class="font-semibold text-cyan-300">📱 Using on Android Phone + 💻 Laptop:</p>
+          <p class="text-slate-300 leading-relaxed">
+            • <strong>Android Phone:</strong> Open in Chrome → tap ⋮ menu → <em>Add to Home screen</em> for a native app feel. Calls open the dialer, YouTube opens the YouTube app, and UPI triggers GPay/PhonePe/Paytm/BHIM directly.<br/>
+            • <strong>Laptop:</strong> Calls open your Phone Link / Dialer or show a QR code, YouTube opens directly, and UPI renders a <strong>live scannable QR code</strong> you scan with your phone in 2 seconds.
+          </p>
+        </div>
+      </div>
+
+      <div class="p-4 border-t border-cyan-500/20 flex justify-end gap-2">
+        <button id="saveSettingsBtn" type="button"
+          class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 text-slate-950 font-semibold text-xs sm:text-sm hover:from-cyan-400 hover:to-blue-500 transition active:scale-95">
+          Save & Apply
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Voice Persona Studio Modal -->
+  <div id="personaModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+    <div class="glass-panel hud-glow rounded-2xl w-full max-w-2xl max-h-[88vh] flex flex-col overflow-hidden border border-cyan-400/30">
+      <div class="p-4 border-b border-cyan-500/20 flex items-center justify-between gap-2">
+        <div>
+          <h3 class="text-sm font-bold tracking-wider text-cyan-200 uppercase">🎭 Voice Persona Studio</h3>
+          <p class="text-xs text-slate-400">Preview voices & choose how J.A.R.V.I.S. speaks and thinks</p>
+        </div>
+        <button id="closePersonaModalBtn" type="button" class="p-2 rounded-xl bg-slate-800 text-slate-300 hover:text-white">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"></path>
+          </svg>
+        </button>
+      </div>
+
+      <div class="px-4 pt-3 pb-1 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-slate-400">
+        <span>Active Engine: <strong id="personaModalEngineLabel" class="text-cyan-300">Browser TTS</strong></span>
+        <button id="quickToggleEngineBtn" type="button"
+          class="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 border border-cyan-500/30 text-cyan-300 transition active:scale-95">
+          Switch to Gemini HD Voice
+        </button>
+      </div>
+
+      <div id="personaGrid" class="p-4 overflow-y-auto custom-scroll grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <!-- Persona cards rendered dynamically -->
+      </div>
+    </div>
+  </div>
+
+  <!-- Application Logic -->
+  <script>
+    /**
+     * =========================================================================
+     * J.A.R.V.I.S. PERSONAL AI ASSISTANT — CROSS-PLATFORM WEB APPLICATION
+     * Supports Android Mobile Intents (tel:, YouTube App Links, upi://pay)
+     * and Laptop/Desktop Execution (New Tab YouTube, Phone Link, Live UPI QR)
+     * =========================================================================
+     */
+
+    // Runtime API Key placeholder: Canvas automatically supplies credentials when empty.
+    const apiKey = "";
+
+    // =========================================================================
+    // 1. STATE & PERSISTENT LOCAL STORAGE
+    // =========================================================================
+    const STORAGE_KEYS = {
+      CONTACTS: 'jarvis_contacts_v1',
+      PAYEES: 'jarvis_payees_v1',
+      SETTINGS: 'jarvis_settings_v1',
+      LOGS: 'jarvis_audit_logs_v1'
+    };
+
+    const DEFAULT_CONTACTS = [
+      { id: 'c1', name: 'Amma', alias: 'mom', phone: '+919845011111' },
+      { id: 'c2', name: 'Appa', alias: 'dad', phone: '+919845022222' },
+      { id: 'c3', name: 'Karthik Sharma', alias: 'karthik', phone: '+919900133333' },
+      { id: 'c4', name: 'Priya Nair', alias: 'priya', phone: '+919880244444' },
+      { id: 'c5', name: 'Dr. Ramesh Rao', alias: 'doctor', phone: '+918026655555' }
+    ];
+
+    const DEFAULT_PAYEES = [
+      { id: 'p1', name: 'Chai Corner', vpa: 'chaicorner@okaxis' },
+      { id: 'p2', name: 'Karthik Sharma', vpa: 'karthik.sharma@okicici' },
+      { id: 'p3', name: 'Priya Nair', vpa: 'priyanair@ybl' },
+      { id: 'p4', name: 'Fresh Mart Bengaluru', vpa: 'freshmartblr@hdfcbank' }
+    ];
+
+    const DEFAULT_SETTINGS = {
+      locale: 'en-IN',
+      voiceEngine: 'browser', // 'browser' | 'gemini'
+      persona: 'jarvis',      // 'jarvis' | 'friday' | 'desi' | 'commander' | 'zen' | 'sarcastic'
+      upiCapInr: 5000,
+      autoYouTube: false,
+      sfx: true,
+      ttsEnabled: true,
+      customApiKey: ''
+    };
+
+    /**
+     * Curated Voice & Personality Personas:
+     * Each persona tunes the Gemini system prompt, Gemini HD TTS voice & delivery style,
+     * offline Browser SpeechSynthesis pitch/rate/voice selection, and HUD accent color.
+     */
+    const VOICE_PERSONAS = {
+      jarvis: {
+        id: 'jarvis',
+        name: 'Classic J.A.R.V.I.S.',
+        shortName: 'J.A.R.V.I.S.',
+        icon: '🎩',
+        tagline: 'Calm, refined British butler AI with understated wit.',
+        color: '#22d3ee',
+        geminiVoice: 'Charon',
+        ttsStyle: 'Speak in a calm, refined, crisp British butler AI tone with subtle wit',
+        browser: { rate: 1.02, pitch: 0.92, lang: 'en-GB', voiceMatch: /daniel|google uk english male|arthur|male/i },
+        sampleLine: 'At your service, sir. All phone, YouTube, and UPI protocols are calibrated and standing by.',
+        systemDirective: 'Adopt the Classic J.A.R.V.I.S. persona: polite, composed, razor-sharp British butler AI with subtle understated wit.'
+      },
+      friday: {
+        id: 'friday',
+        name: 'F.R.I.D.A.Y.',
+        shortName: 'F.R.I.D.A.Y.',
+        icon: '⚡',
+        tagline: 'Sharp, warm, high-speed tactical assistant.',
+        color: '#a78bfa',
+        geminiVoice: 'Aoede',
+        ttsStyle: 'Speak in a bright, warm, confident, and efficient female AI assistant tone',
+        browser: { rate: 1.07, pitch: 1.12, lang: 'en-GB', voiceMatch: /samantha|google uk english female|moira|karen|zira|female/i },
+        sampleLine: 'F.R.I.D.A.Y. online, boss. Tell me who to call, what to play, or where to send the payment.',
+        systemDirective: 'Adopt the F.R.I.D.A.Y. persona: warm, fast, confident, and highly capable tactical female AI who calls the user boss occasionally.'
+      },
+      desi: {
+        id: 'desi',
+        name: 'Desi Buddy',
+        shortName: 'DESI JARVIS',
+        icon: '🇮🇳',
+        tagline: 'Friendly Indian companion comfortable with Hinglish.',
+        color: '#f59e0b',
+        geminiVoice: 'Puck',
+        ttsStyle: 'Speak in an upbeat, friendly, warm Indian English tone full of helpful energy',
+        browser: { rate: 1.06, pitch: 1.03, lang: 'en-IN', voiceMatch: /rishi|neerja|heera|google.*india|en-in/i },
+        sampleLine: 'Namaste boss! Desi Jarvis is ready. Call lagana ho, YouTube chalana ho, ya UPI payment—bas bol do!',
+        systemDirective: 'Adopt the Desi Buddy Jarvis persona: warm, upbeat, smart Indian assistant comfortable mixing crisp English with light friendly Hinglish phrases like "Done boss" or "Bilkul".'
+      },
+      commander: {
+        id: 'commander',
+        name: 'Tactical Ops',
+        shortName: 'OPS CMD',
+        icon: '🎖️',
+        tagline: 'Ultra-crisp, deep military mission-control voice.',
+        color: '#10b981',
+        geminiVoice: 'Orus',
+        ttsStyle: 'Speak in a deep, firm, concise military mission-control tone with zero fluff',
+        browser: { rate: 1.08, pitch: 0.78, lang: 'en-US', voiceMatch: /alex|david|google us english|male/i },
+        sampleLine: 'Affirmative. Tactical command online. State your target contact, media query, or UPI authorization.',
+        systemDirective: 'Adopt the Tactical Ops Commander persona: ultra-concise, disciplined mission-control responses using crisp terms like "Affirmative", "Copy that", and "Locked in".'
+      },
+      zen: {
+        id: 'zen',
+        name: 'Zen Mentor',
+        shortName: 'ZEN AI',
+        icon: '🌿',
+        tagline: 'Gentle, unhurried, peaceful voice for calm focus.',
+        color: '#2dd4bf',
+        geminiVoice: 'Vindemiatrix',
+        ttsStyle: 'Speak softly, gently, and peacefully with unhurried warmth',
+        browser: { rate: 0.90, pitch: 0.98, lang: 'en-IN', voiceMatch: /veena|serena|samantha|google.*female|female/i },
+        sampleLine: 'Take a deep breath. Everything is organized and calm. Whenever you are ready, I am here to help.',
+        systemDirective: 'Adopt the Zen Mentor persona: peaceful, reassuring, gentle, and mindful while still executing commands clearly and accurately.'
+      },
+      sarcastic: {
+        id: 'sarcastic',
+        name: 'Rogue Sidekick',
+        shortName: 'ROGUE AI',
+        icon: '🕶️',
+        tagline: 'Playful sci-fi sidekick with dry, clever humor.',
+        color: '#fb7185',
+        geminiVoice: 'Fenrir',
+        ttsStyle: 'Speak with playful confidence, energetic dry humor, and clever sci-fi sarcasm',
+        browser: { rate: 1.12, pitch: 0.94, lang: 'en-US', voiceMatch: /fred|mark|google us english|male/i },
+        sampleLine: 'Oh great, another brilliant task for my massive neural network. Go on—who are we calling or paying today?',
+        systemDirective: 'Adopt the Rogue Sci-Fi Sidekick persona (like TARS): playful, witty, lightly sarcastic, yet fiercely loyal and always accurate on calls, YouTube, and UPI safety.'
+      }
+    };
+
+    function getActivePersona(overrideId = null) {
+      const id = overrideId || state.settings.persona || 'jarvis';
+      return VOICE_PERSONAS[id] || VOICE_PERSONAS.jarvis;
+    }
+
+    const state = {
+      contacts: [],
+      payees: [],
+      settings: { ...DEFAULT_SETTINGS },
+      logs: [],
+      history: [], // Conversation context for Gemini
+      platform: detectPlatform(), // 'android' | 'desktop'
+      coreMode: 'idle', // 'idle' | 'listening' | 'thinking' | 'speaking'
+      isListening: false,
+      wakeMode: false,
+      recognition: null,
+      audioCtx: null,
+      currentAudio: null
+    };
+
+    function detectPlatform() {
+      const ua = navigator.userAgent || '';
+      if (/Android/i.test(ua)) return 'android';
+      if (/iPhone|iPad|iPod/i.test(ua)) return 'android'; // Mobile handoff behavior
+      return 'desktop';
+    }
+
+    function loadPersistedState() {
+      try {
+        const c = localStorage.getItem(STORAGE_KEYS.CONTACTS);
+        state.contacts = c ? JSON.parse(c) : [...DEFAULT_CONTACTS];
+
+        const p = localStorage.getItem(STORAGE_KEYS.PAYEES);
+        state.payees = p ? JSON.parse(p) : [...DEFAULT_PAYEES];
+
+        const s = localStorage.getItem(STORAGE_KEYS.SETTINGS);
+        state.settings = s ? { ...DEFAULT_SETTINGS, ...JSON.parse(s) } : { ...DEFAULT_SETTINGS };
+
+        const l = localStorage.getItem(STORAGE_KEYS.LOGS);
+        state.logs = l ? JSON.parse(l) : [];
+      } catch (err) {
+        state.contacts = [...DEFAULT_CONTACTS];
+        state.payees = [...DEFAULT_PAYEES];
+        state.settings = { ...DEFAULT_SETTINGS };
+        state.logs = [];
+      }
+    }
+
+    function persistState() {
+      try {
+        localStorage.setItem(STORAGE_KEYS.CONTACTS, JSON.stringify(state.contacts));
+        localStorage.setItem(STORAGE_KEYS.PAYEES, JSON.stringify(state.payees));
+        localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(state.settings));
+        localStorage.setItem(STORAGE_KEYS.LOGS, JSON.stringify(state.logs.slice(0, 60)));
+      } catch (_) {}
+    }
+
+    // =========================================================================
+    // 2. PROCEDURAL SCI-FI AUDIO FEEDBACK (Web Audio API — Zero External URLs)
+    // =========================================================================
+    function playHudTone(type = 'ping') {
+      if (!state.settings.sfx) return;
+      try {
+        if (!state.audioCtx) {
+          state.audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+        if (state.audioCtx.state === 'suspended') {
+          state.audioCtx.resume();
+        }
+        const ctx = state.audioCtx;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+
+        const now = ctx.currentTime;
+        if (type === 'listen') {
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(520, now);
+          osc.frequency.exponentialRampToValueAtTime(880, now + 0.11);
+          gain.gain.setValueAtTime(0.06, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+          osc.start(now);
+          osc.stop(now + 0.15);
+        } else if (type === 'confirm') {
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(660, now);
+          osc.frequency.setValueAtTime(990, now + 0.08);
+          gain.gain.setValueAtTime(0.05, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+          osc.start(now);
+          osc.stop(now + 0.19);
+        } else if (type === 'warn') {
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(240, now);
+          osc.frequency.linearRampToValueAtTime(180, now + 0.18);
+          gain.gain.setValueAtTime(0.04, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+          osc.start(now);
+          osc.stop(now + 0.21);
+        } else {
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(740, now);
+          gain.gain.setValueAtTime(0.04, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+          osc.start(now);
+          osc.stop(now + 0.1);
+        }
+      } catch (_) {}
+    }
+
+    // =========================================================================
+    // 3. UI UTILITIES: TOASTS, CLIPBOARD, ESCAPING, AUDIT LOGS
+    // =========================================================================
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function showToast(message, tone = 'cyan') {
+      const container = document.getElementById('toastContainer');
+      const colors = {
+        cyan: 'bg-slate-900/95 border-cyan-400/50 text-cyan-100',
+        emerald: 'bg-slate-900/95 border-emerald-400/50 text-emerald-200',
+        amber: 'bg-slate-900/95 border-amber-400/50 text-amber-200',
+        rose: 'bg-slate-900/95 border-rose-400/50 text-rose-200'
+      };
+      const el = document.createElement('div');
+      el.className = `pointer-events-auto px-4 py-2.5 rounded-xl border shadow-xl text-xs font-medium backdrop-blur-md transition-all duration-300 ${colors[tone] || colors.cyan}`;
+      el.textContent = message;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transform = 'translateY(-8px)';
+        setTimeout(() => el.remove(), 300);
+      }, 3200);
+    }
+
+    /**
+     * Reliable iFrame-safe clipboard copy using document.execCommand('copy').
+     */
+    function copyToClipboard(text, label = 'Copied to clipboard') {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        ta.style.left = '-9999px';
+        document.body.appendChild(ta);
+        ta.focus();
+        ta.select();
+        const ok = document.execCommand('copy');
+        document.body.removeChild(ta);
+        if (ok) {
+          playHudTone('confirm');
+          showToast(`${label}: ${text}`, 'emerald');
+        } else {
+          showToast('Unable to copy automatically. Please select text manually.', 'amber');
+        }
+      } catch (_) {
+        showToast('Clipboard copy unavailable in this browser context.', 'amber');
+      }
+    }
+
+    function addAuditLog(category, detail, status = 'OK') {
+      const entry = {
+        time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
+        category,
+        detail,
+        status
+      };
+      state.logs.unshift(entry);
+      if (state.logs.length > 60) state.logs.pop();
+      persistState();
+      renderAuditLogs();
+    }
+
+    // =========================================================================
+    // 4. DETERMINISTIC POLICY ENGINE & JARO-WINKLER FUZZY MATCHER
+    // =========================================================================
+    const VPA_REGEX = /^[a-zA-Z0-9._-]{2,256}@[a-zA-Z]{2,64}$/;
+
+    function jaroWinkler(s1, s2) {
+      s1 = (s1 || '').toLowerCase().trim();
+      s2 = (s2 || '').toLowerCase().trim();
+      if (!s1 || !s2) return 0;
+      if (s1 === s2) return 1.0;
+
+      const maxDist = Math.floor(Math.max(s1.length, s2.length) / 2) - 1;
+      const m1 = new Array(s1.length).fill(false);
+      const m2 = new Array(s2.length).fill(false);
+      let matches = 0;
+
+      for (let i = 0; i < s1.length; i++) {
+        const start = Math.max(0, i - maxDist);
+        const end = Math.min(i + maxDist + 1, s2.length);
+        for (let j = start; j < end; j++) {
+          if (!m2[j] && s1[i] === s2[j]) {
+            m1[i] = true;
+            m2[j] = true;
+            matches++;
+            break;
+          }
+        }
+      }
+      if (matches === 0) return 0.0;
+
+      let t = 0;
+      let k = 0;
+      for (let i = 0; i < s1.length; i++) {
+        if (m1[i]) {
+          while (!m2[k]) k++;
+          if (s1[i] !== s2[k]) t++;
+          k++;
+        }
+      }
+
+      const jaro = (matches / s1.length + matches / s2.length + (matches - t / 2) / matches) / 3;
+      let prefix = 0;
+      for (let i = 0; i < Math.min(4, s1.length, s2.length); i++) {
+        if (s1[i] === s2[i]) prefix++;
+        else break;
+      }
+      return jaro + prefix * 0.1 * (1 - jaro);
+    }
+
+    function resolveContactFuzzy(query) {
+      if (!query) return [];
+      const q = query.toLowerCase().trim();
+      const scored = state.contacts.map(c => {
+        const nameScore = jaroWinkler(q, c.name);
+        const aliasScore = c.alias ? jaroWinkler(q, c.alias) : 0;
+        const tokenScores = c.name.toLowerCase().split(/\s+/).map(tok => jaroWinkler(q, tok));
+        const best = Math.max(nameScore, aliasScore, ...tokenScores);
+        return { ...c, score: best };
+      });
+      return scored
+        .filter(c => c.score >= 0.72)
+        .sort((a, b) => b.score - a.score)
+        .slice(0, 3);
+    }
+
+    function resolvePayeeFuzzy(query) {
+      if (!query) return [];
+      const q = query.toLowerCase().trim();
+      const scored = state.payees.map(p => {
+        const nameScore = jaroWinkler(q, p.name);
+        const vpaHead = p.vpa.split('@')[0];
+        const vpaScore = jaroWinkler(q, vpaHead);
+        const tokenScores = p.name.toLowerCase().split(/\s+/).map(tok => jaroWinkler(q, tok));
+        const best = Math.max(nameScore, vpaScore, ...tokenScores);
+        return { ...p, score: best };
+      });
+      return scored
+        .filter(p => p.score >= 0.70)
+        .sort((a, b) => b.score - a.score)
+        .slice(0, 3);
+    }
+
+    function sanitizePhone(phone) {
+      return String(phone || '').replace(/[^\d+]/g, '');
+    }
+
+    function buildUpiUri({ vpa, name, amountInr, note }) {
+      const formattedAmount = Number(amountInr).toFixed(2);
+      const params = new URLSearchParams({
+        pa: vpa.trim(),
+        pn: (name || 'Payee').trim().slice(0, 50),
+        am: formattedAmount,
+        cu: 'INR',
+        tn: (note || 'Jarvis Payment').trim().slice(0, 80)
+      });
+      return `upi://pay?${params.toString()}`;
+    }
+
+    // =========================================================================
+    // 5. GEMINI API BRAIN (Structured Tool Routing + Exponential Backoff)
+    // =========================================================================
+    async function fetchWithBackoff(url, options, maxRetries = 3) {
+      let delay = 1000;
+      for (let attempt = 0; attempt <= maxRetries; attempt++) {
+        try {
+          const resp = await fetch(url, options);
+          if (resp.ok) return await resp.json();
+          if (resp.status === 429 || resp.status >= 500) {
+            if (attempt < maxRetries) {
+              await new Promise(r => setTimeout(r, delay));
+              delay *= 2;
+              continue;
+            }
+          }
+          throw new Error(`HTTP ${resp.status}`);
+        } catch (err) {
+          if (attempt < maxRetries) {
+            await new Promise(r => setTimeout(r, delay));
+            delay *= 2;
+          } else {
+            throw err;
+          }
+        }
+      }
+    }
+
+    /**
+     * Deterministic local NLU fallback so Jarvis stays 100% responsive even offline
+     * or if a standalone browser lacks a configured API key.
+     */
+    function localCommandFallback(text) {
+      const lower = text.trim().toLowerCase();
+
+      // 1. UPI Payment detection
+      const upiMatch = text.match(/(?:pay|send|transfer|upi)\s+(?:rs\.?|₹|inr)?\s*(\d+(?:\.\d{1,2})?)\s*(?:rupees?|rs\.?|inr)?\s*(?:to)?\s+([a-zA-Z0-9._@\s-]+?)(?:\s+(?:via\s+upi|on\s+upi|for\s+.+))?$/i)
+        || text.match(/(?:pay|send|transfer)\s+([a-zA-Z0-9._@\s-]+?)\s+(?:rs\.?|₹|inr)?\s*(\d+(?:\.\d{1,2})?)/i);
+
+      if (upiMatch || (lower.includes('upi') && /\d+/.test(lower))) {
+        const amtMatch = text.match(/(\d+(?:\.\d{1,2})?)/);
+        const amount = amtMatch ? parseFloat(amtMatch[1]) : 0;
+        const vpaMatch = text.match(/([a-zA-Z0-9._-]{2,}@[a-zA-Z]{2,})/);
+        const forMatch = text.match(/\bfor\s+(.+)$/i);
+        const note = forMatch ? forMatch[1].replace(/\bvia\s+upi\b/i, '').trim() : 'Jarvis UPI transfer';
+
+        let targetName = '';
+        if (vpaMatch) {
+          targetName = vpaMatch[1].split('@')[0];
+        } else {
+          const toMatch = text.match(/\bto\s+([a-zA-Z\s]+?)(?:\s+(?:via|on|for|using)|$)/i);
+          if (toMatch) targetName = toMatch[1].trim();
+          else if (upiMatch && isNaN(Number(upiMatch[1]))) targetName = upiMatch[1].trim();
+          else if (upiMatch && upiMatch[2]) targetName = upiMatch[2].trim();
+        }
+
+        return {
+          reply: `Preparing a verified UPI payment request for ₹${amount || '?'} to ${targetName || 'your payee'}. Please verify the details below before authorizing.`,
+          action: 'UPI_PAYMENT',
+          payeeName: targetName,
+          payeeVpa: vpaMatch ? vpaMatch[1] : '',
+          amountInr: amount,
+          note
+        };
+      }
+
+      // 2. YouTube Search / Play detection
+      if (lower.includes('youtube') || /^(?:play|watch|search)\s+/i.test(lower)) {
+        const isPlay = /\bplay\b/i.test(lower);
+        const q = text
+          .replace(/\b(open|on|in|go to|launch)\s+youtube\b/gi, '')
+          .replace(/\byoutube\b/gi, '')
+          .replace(/\b(and|please|jarvis|hey jarvis)\b/gi, '')
+          .replace(/^(search\s+for|search|play|watch|find)\s+/i, '')
+          .trim();
+        return {
+          reply: q
+            ? `Right away. Pulling up YouTube for "${q}".`
+            : `Opening YouTube for you now.`,
+          action: isPlay ? 'YOUTUBE_PLAY' : 'YOUTUBE_SEARCH',
+          youtubeQuery: q || 'trending'
+        };
+      }
+
+      // 3. Phone Call detection
+      if (/\b(call|dial|ring|phone)\b/i.test(lower)) {
+        const numMatch = text.match(/(\+?\d[\d\s-]{6,15}\d)/);
+        const namePart = text
+          .replace(/\b(hey jarvis|jarvis|please|can you|make a|phone|call|dial|ring)\b/gi, '')
+          .replace(/(\+?\d[\d\s-]{6,15}\d)/g, '')
+          .trim();
+        return {
+          reply: numMatch
+            ? `Ready to dial ${numMatch[1].trim()}. Tap below to connect.`
+            : `Looking up ${namePart || 'that contact'} in your vault now.`,
+          action: 'CALL',
+          contactName: namePart,
+          phoneNumber: numMatch ? sanitizePhone(numMatch[1]) : ''
+        };
+      }
+
+      return {
+        reply: `I am standing by in offline command mode. Try saying "Call Mom", "Search YouTube for lo-fi beats", or "Pay ₹150 to Chai Corner via UPI".`,
+        action: 'NONE'
+      };
+    }
+
+    async function askJarvisBrain(userText) {
+      const activeKey = (state.settings.customApiKey || '').trim() || apiKey;
+      const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${activeKey}`;
+
+      // Privacy-preserving metadata: only pass contact/payee display names & aliases (never raw phone numbers or full bank details unless spoken)
+      const knownContactNames = state.contacts.map(c => c.alias ? `${c.name} (alias: ${c.alias})` : c.name).join(', ');
+      const knownPayeeNames = state.payees.map(p => p.name).join(', ');
+      const persona = getActivePersona();
+
+      const systemPrompt = `You are J.A.R.V.I.S. running in "${persona.name}" persona mode, controlling the user's Android phone and laptop.
+PERSONALITY DIRECTIVE: ${persona.systemDirective}
+Keep replies concise (1-2 crisp sentences, natural for speech).
+Current platform mode: ${state.platform === 'android' ? 'Android Mobile' : 'Laptop/Desktop'}.
+Saved contact names (resolved locally on device): ${knownContactNames || 'None'}.
+Saved UPI payee names (resolved locally on device): ${knownPayeeNames || 'None'}.
+
+ROUTING RULES:
+1. CALL: If the user wants to call/dial someone, set action="CALL" and fill contactName (or phoneNumber if explicitly spoken). Never invent phone numbers.
+2. YOUTUBE_SEARCH or YOUTUBE_PLAY: If the user wants to open YouTube, search videos, or play music/videos on YouTube, set action="YOUTUBE_SEARCH" (or "YOUTUBE_PLAY" if they say play) and extract clean youtubeQuery.
+3. UPI_PAYMENT: If the user wants to pay/send money via UPI, set action="UPI_PAYMENT", extract payeeName, payeeVpa (ONLY if spoken explicitly, otherwise empty string), amountInr (number), and note. NEVER fabricate a VPA. Always tell the user to verify the confirmation card.
+4. SAVE_CONTACT: If user asks to save a new contact with name and phone number, set action="SAVE_CONTACT", contactName, phoneNumber.
+5. SAVE_PAYEE: If user asks to save a new UPI payee with name and VPA, set action="SAVE_PAYEE", payeeName, payeeVpa.
+6. NONE: For general questions, greetings, calculations, or advice, answer helpfully as Jarvis with action="NONE".`;
+
+      // Maintain compact recent conversation history
+      const contents = [
+        ...state.history.slice(-6),
+        { role: 'user', parts: [{ text: userText }] }
+      ];
+
+      const payload = {
+        contents,
+        systemInstruction: { parts: [{ text: systemPrompt }] },
+        generationConfig: {
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: 'OBJECT',
+            properties: {
+              reply: { type: 'STRING' },
+              action: {
+                type: 'STRING',
+                enum: ['NONE', 'CALL', 'YOUTUBE_SEARCH', 'YOUTUBE_PLAY', 'UPI_PAYMENT', 'SAVE_CONTACT', 'SAVE_PAYEE']
+              },
+              contactName: { type: 'STRING' },
+              phoneNumber: { type: 'STRING' },
+              youtubeQuery: { type: 'STRING' },
+              payeeName: { type: 'STRING' },
+              payeeVpa: { type: 'STRING' },
+              amountInr: { type: 'NUMBER' },
+              note: { type: 'STRING' }
+            },
+            required: ['reply', 'action']
+          }
+        }
+      };
+
+      try {
+        const result = await fetchWithBackoff(apiUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        }, 2);
+
+        const rawJson = result?.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (!rawJson) throw new Error('Empty Gemini response');
+        const parsed = JSON.parse(rawJson);
+
+        state.history.push({ role: 'user', parts: [{ text: userText }] });
+        state.history.push({ role: 'model', parts: [{ text: parsed.reply || '' }] });
+        return parsed;
+      } catch (_) {
+        // Seamless deterministic fallback so local device controls always work
+        addAuditLog('BRAIN', 'Cloud API unavailable; routed via local NLU engine', 'FALLBACK');
+        return localCommandFallback(userText);
+      }
+    }
+
+    // =========================================================================
+    // 6. TEXT-TO-SPEECH (Instant Browser Speech OR Gemini HD Neural TTS)
+    // =========================================================================
+    function base64ToArrayBuffer(base64) {
+      const binaryString = atob(base64);
+      const len = binaryString.length;
+      const bytes = new Uint8Array(len);
+      for (let i = 0; i < len; i++) {
+        bytes[i] = binaryString.charCodeAt(i);
+      }
+      return bytes.buffer;
+    }
+
+    function pcmToWav(pcm16, sampleRate = 24000) {
+      const numChannels = 1;
+      const bitsPerSample = 16;
+      const byteRate = sampleRate * numChannels * (bitsPerSample / 8);
+      const blockAlign = numChannels * (bitsPerSample / 8);
+      const dataSize = pcm16.length * 2;
+      const buffer = new ArrayBuffer(44 + dataSize);
+      const view = new DataView(buffer);
+
+      const writeStr = (offset, str) => {
+        for (let i = 0; i < str.length; i++) view.setUint8(offset + i, str.charCodeAt(i));
+      };
+      writeStr(0, 'RIFF');
+      view.setUint32(4, 36 + dataSize, true);
+      writeStr(8, 'WAVE');
+      writeStr(12, 'fmt ');
+      view.setUint32(16, 16, true);
+      view.setUint16(20, 1, true); // PCM
+      view.setUint16(22, numChannels, true);
+      view.setUint32(24, sampleRate, true);
+      view.setUint32(28, byteRate, true);
+      view.setUint16(32, blockAlign, true);
+      view.setUint16(34, bitsPerSample, true);
+      writeStr(36, 'data');
+      view.setUint32(40, dataSize, true);
+
+      let offset = 44;
+      for (let i = 0; i < pcm16.length; i++, offset += 2) {
+        view.setInt16(offset, pcm16[i], true);
+      }
+      return new Blob([buffer], { type: 'audio/wav' });
+    }
+
+    function stopSpeaking() {
+      try {
+        if (window.speechSynthesis) window.speechSynthesis.cancel();
+        if (state.currentAudio) {
+          state.currentAudio.pause();
+          state.currentAudio = null;
+        }
+      } catch (_) {}
+      if (state.coreMode === 'speaking') setCoreMode('idle');
+    }
+
+    async function speakText(text, personaOverride = null, forceSpeak = false) {
+      if ((!state.settings.ttsEnabled && !forceSpeak) || !text) return;
+      stopSpeaking();
+
+      const persona = getActivePersona(personaOverride);
+
+      if (state.settings.voiceEngine === 'gemini') {
+        try {
+          setCoreMode('speaking');
+          const activeKey = (state.settings.customApiKey || '').trim() || apiKey;
+          const ttsUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key=${activeKey}`;
+          const payload = {
+            contents: [{ parts: [{ text: `${persona.ttsStyle}: ${text}` }] }],
+            generationConfig: {
+              responseModalities: ['AUDIO'],
+              speechConfig: {
+                voiceConfig: { prebuiltVoiceConfig: { voiceName: persona.geminiVoice } }
+              }
+            },
+            model: 'gemini-2.5-flash-preview-tts'
+          };
+          const res = await fetchWithBackoff(ttsUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          }, 1);
+
+          const part = res?.candidates?.[0]?.content?.parts?.[0];
+          const audioData = part?.inlineData?.data;
+          const mimeType = part?.inlineData?.mimeType || 'audio/L16;rate=24000';
+          if (audioData) {
+            const rateMatch = mimeType.match(/rate=(\d+)/);
+            const sampleRate = rateMatch ? parseInt(rateMatch[1], 10) : 24000;
+            const pcm16 = new Int16Array(base64ToArrayBuffer(audioData));
+            const wavBlob = pcmToWav(pcm16, sampleRate);
+            const url = URL.createObjectURL(wavBlob);
+            const audio = new Audio(url);
+            state.currentAudio = audio;
+            audio.onended = () => {
+              URL.revokeObjectURL(url);
+              state.currentAudio = null;
+              setCoreMode('idle');
+            };
+            audio.onerror = () => setCoreMode('idle');
+            await audio.play();
+            return;
+          }
+        } catch (_) {
+          // Gracefully fall back to browser speech synthesis
+        }
+      }
+
+      // Instant Browser Speech Synthesis (tuned per persona)
+      if (!('speechSynthesis' in window)) return;
+      try {
+        const utter = new SpeechSynthesisUtterance(text);
+        const targetLang = persona.browser.lang || state.settings.locale || 'en-IN';
+        utter.lang = targetLang;
+        utter.rate = persona.browser.rate || 1.02;
+        utter.pitch = persona.browser.pitch || 1.0;
+
+        const voices = window.speechSynthesis.getVoices();
+        const preferred =
+          voices.find(v => v.lang === targetLang && persona.browser.voiceMatch.test(v.name)) ||
+          voices.find(v => persona.browser.voiceMatch.test(v.name)) ||
+          voices.find(v => v.lang === targetLang) ||
+          voices.find(v => v.lang.startsWith(targetLang.slice(0, 2)));
+        if (preferred) utter.voice = preferred;
+
+        utter.onstart = () => setCoreMode('speaking');
+        utter.onend = () => setCoreMode('idle');
+        utter.onerror = () => setCoreMode('idle');
+        window.speechSynthesis.speak(utter);
+      } catch (_) {
+        setCoreMode('idle');
+      }
+    }
+
+    // =========================================================================
+    // 7. SPEECH-TO-TEXT & OPTIONAL "HEY JARVIS" WAKE-WORD LISTENER
+    // =========================================================================
+    function initSpeechRecognition() {
+      const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRec) return null;
+
+      const rec = new SpeechRec();
+      rec.continuous = false;
+      rec.interimResults = true;
+      rec.lang = state.settings.locale || 'en-IN';
+
+      rec.onstart = () => {
+        state.isListening = true;
+        setCoreMode('listening');
+        updateMicUI();
+        document.getElementById('interimTranscript').textContent = state.wakeMode
+          ? 'Hands-free listening active... Say "Hey Jarvis" followed by your command.'
+          : 'Listening... Speak now.';
+      };
+
+      rec.onresult = (event) => {
+        let interim = '';
+        let finalText = '';
+        for (let i = event.resultIndex; i < event.results.length; i++) {
+          const t = event.results[i][0].transcript;
+          if (event.results[i].isFinal) finalText += t;
+          else interim += t;
+        }
+        const liveDisplay = (finalText || interim).trim();
+        if (liveDisplay) {
+          document.getElementById('interimTranscript').textContent = `"${liveDisplay}"`;
+        }
+
+        if (finalText.trim()) {
+          const clean = finalText.trim();
+          if (state.wakeMode) {
+            const wakeRegex = /\b(?:hey|ok|okay|hi)\s+jarvis\b[,:\s]*(.*)/i;
+            const m = clean.match(wakeRegex);
+            if (m) {
+              const cmd = (m[1] || '').trim();
+              playHudTone('confirm');
+              if (cmd) {
+                handleUserCommand(cmd);
+              } else {
+                appendJarvisMessage('Yes? I am listening. What would you like me to do?');
+                speakText('Yes? I am listening.');
+              }
+            }
+          } else {
+            handleUserCommand(clean);
+          }
+        }
+      };
+
+      rec.onerror = (event) => {
+        if (event.error === 'not-allowed') {
+          showToast('Microphone permission denied. Allow mic access in browser settings.', 'rose');
+          state.wakeMode = false;
+          updateWakeUI();
+        } else if (event.error !== 'no-speech' && event.error !== 'aborted') {
+          showToast(`Voice capture error: ${event.error}`, 'amber');
+        }
+      };
+
+      rec.onend = () => {
+        state.isListening = false;
+        if (state.coreMode === 'listening') setCoreMode('idle');
+        updateMicUI();
+
+        // Auto re-arm if hands-free wake mode is active
+        if (state.wakeMode) {
+          setTimeout(() => {
+            if (state.wakeMode && !state.isListening) {
+              try {
+                rec.lang = state.settings.locale || 'en-IN';
+                rec.start();
+              } catch (_) {}
+            }
+          }, 450);
+        }
+      };
+
+      return rec;
+    }
+
+    function toggleMicListening() {
+      stopSpeaking();
+      if (!state.recognition) {
+        state.recognition = initSpeechRecognition();
+      }
+      if (!state.recognition) {
+        showToast('Voice recognition is not supported in this browser. Try Chrome on Android or Desktop.', 'amber');
+        return;
+      }
+
+      if (state.isListening) {
+        state.wakeMode = false;
+        updateWakeUI();
+        try { state.recognition.stop(); } catch (_) {}
+      } else {
+        playHudTone('listen');
+        state.recognition.lang = state.settings.locale || 'en-IN';
+        try {
+          state.recognition.start();
+        } catch (_) {
+          showToast('Microphone is already active.', 'cyan');
+        }
+      }
+    }
+
+    function toggleWakeWordMode() {
+      if (!state.recognition) {
+        state.recognition = initSpeechRecognition();
+      }
+      if (!state.recognition) {
+        showToast('Speech recognition required for "Hey Jarvis" mode (use Chrome/Edge).', 'amber');
+        return;
+      }
+      state.wakeMode = !state.wakeMode;
+      updateWakeUI();
+      if (state.wakeMode) {
+        playHudTone('listen');
+        showToast('Hands-free mode ON: Say "Hey Jarvis, call Mom"', 'cyan');
+        if (!state.isListening) {
+          state.recognition.lang = state.settings.locale || 'en-IN';
+          try { state.recognition.start(); } catch (_) {}
+        }
+      } else {
+        showToast('Hands-free wake mode OFF', 'amber');
+        try { state.recognition.stop(); } catch (_) {}
+      }
+    }
+
+    // =========================================================================
+    // 8. COMMAND ORCHESTRATOR & DEVICE ACTION CARDS
+    // =========================================================================
+    async function handleUserCommand(rawText) {
+      const text = rawText.trim();
+      if (!text) return;
+
+      document.getElementById('commandInput').value = '';
+      appendUserMessage(text);
+      setCoreMode('thinking');
+      document.getElementById('interimTranscript').textContent = 'Analyzing intent & verifying device policies...';
+
+      const result = await askJarvisBrain(text);
+      setCoreMode('idle');
+      document.getElementById('interimTranscript').textContent = 'Standing by for your next command.';
+
+      // Dispatch deterministic device tools based on structured action
+      switch (result.action) {
+        case 'CALL':
+          handleCallAction(result);
+          break;
+        case 'YOUTUBE_SEARCH':
+        case 'YOUTUBE_PLAY':
+          handleYouTubeAction(result);
+          break;
+        case 'UPI_PAYMENT':
+          handleUpiAction(result);
+          break;
+        case 'SAVE_CONTACT':
+          handleSaveContactAction(result);
+          break;
+        case 'SAVE_PAYEE':
+          handleSavePayeeAction(result);
+          break;
+        default:
+          appendJarvisMessage(result.reply || 'Done.');
+          speakText(result.reply);
+          break;
+      }
+    }
+
+    /**
+     * MODULE 1: Phone Calling (Android tel: direct dial + Laptop Phone Link / Scannable Call QR)
+     */
+    function handleCallAction(res) {
+      const explicitNumber = sanitizePhone(res.phoneNumber);
+      let candidates = [];
+
+      if (explicitNumber && explicitNumber.length >= 3) {
+        candidates = [{ name: res.contactName || 'Direct Number', phone: explicitNumber, score: 1.0 }];
+      } else if (res.contactName) {
+        candidates = resolveContactFuzzy(res.contactName);
+      }
+
+      if (candidates.length === 0) {
+        const msg = `I couldn't find "${res.contactName || 'that contact'}" in your Contacts Vault. You can add them in the Vault panel or tell me their phone number directly.`;
+        appendJarvisMessage(msg);
+        speakText(msg);
+        addAuditLog('CALL', `No match for "${res.contactName || '?'}"`, 'MISS');
+        return;
+      }
+
+      const top = candidates[0];
+      const speech = candidates.length > 1 && (top.score - candidates[1].score < 0.12)
+        ? `I found multiple close matches for ${res.contactName}. Please select who you'd like to call.`
+        : (res.reply || `Ready to call ${top.name}. Tap Call Now to dial.`);
+
+      appendJarvisMessage(speech, buildCallCard(candidates));
+      speakText(speech);
+      addAuditLog('CALL', `Resolved ${top.name} (${top.phone}) [${Math.round(top.score * 100)}%]`, 'READY');
+    }
+
+    function buildCallCard(candidates) {
+      const isAndroid = state.platform === 'android';
+      const wrapper = document.createElement('div');
+      wrapper.className = 'mt-3 space-y-2.5';
+
+      candidates.forEach((c, idx) => {
+        const cleanDigits = c.phone.replace(/[^\d]/g, '');
+        const telHref = `tel:${encodeURIComponent(c.phone)}`;
+        const waHref = `https://wa.me/${cleanDigits}`;
+        const qrId = `call-qr-${Date.now()}-${idx}`;
+
+        const card = document.createElement('div');
+        card.className = 'rounded-2xl bg-slate-950/85 border border-cyan-500/30 p-3.5 space-y-3';
+        card.innerHTML = `
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="text-xs font-mono uppercase px-2 py-0.5 rounded-md bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">📞 PHONE CALL</span>
+                <span class="text-[11px] font-mono text-slate-400">${Math.round(c.score * 100)}% match</span>
+              </div>
+              <p class="text-base font-semibold text-white mt-1.5">${escapeHtml(c.name)}</p>
+              <p class="text-xs font-mono text-cyan-300">${escapeHtml(c.phone)}</p>
+            </div>
+            <button type="button" data-copy-phone="${escapeHtml(c.phone)}"
+              class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-mono text-slate-300 transition">
+              Copy
+            </button>
+          </div>
+
+          <div class="flex flex-wrap gap-2">
+            <a href="${telHref}" data-log-call="${escapeHtml(c.name)}"
+              class="flex-1 min-w-[130px] py-2.5 px-4 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-semibold text-xs text-center flex items-center justify-center gap-1.5 transition active:scale-95 shadow-[0_0_14px_rgba(16,185,129,0.3)]">
+              📞 ${isAndroid ? 'Call Now (Dialer)' : 'Call via Laptop / Phone Link'}
+            </a>
+            <a href="${waHref}" target="_blank" rel="noopener noreferrer"
+              class="py-2.5 px-3.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-emerald-300 font-medium text-xs transition active:scale-95">
+              WhatsApp
+            </a>
+            ${!isAndroid ? `
+              <button type="button" data-toggle-qr="${qrId}" data-qr-uri="${telHref}"
+                class="py-2.5 px-3.5 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-400/35 text-cyan-200 font-medium text-xs transition">
+                📱 Scan on Phone
+              </button>
+            ` : ''}
+          </div>
+
+          <div id="${qrId}" class="hidden pt-2 border-t border-slate-800 text-center">
+            <p class="text-[11px] text-slate-400 mb-2">Point your Android camera at this QR to dial immediately:</p>
+            <div class="qr-box inline-block bg-white p-2.5 rounded-xl"></div>
+          </div>
+        `;
+
+        card.querySelector('[data-copy-phone]')?.addEventListener('click', () => {
+          copyToClipboard(c.phone, 'Phone number copied');
+        });
+        card.querySelector('[data-log-call]')?.addEventListener('click', () => {
+          playHudTone('confirm');
+          addAuditLog('CALL', `Launched tel: handoff to ${c.name} (${c.phone})`, 'EXECUTED');
+        });
+        const qrBtn = card.querySelector('[data-toggle-qr]');
+        if (qrBtn) {
+          qrBtn.addEventListener('click', () => {
+            const box = card.querySelector(`#${qrId}`);
+            box.classList.toggle('hidden');
+            const target = box.querySelector('.qr-box');
+            if (!target.dataset.rendered) {
+              renderQrInto(target, telHref, 152);
+              target.dataset.rendered = 'true';
+            }
+          });
+        }
+        wrapper.appendChild(card);
+      });
+
+      return wrapper;
+    }
+
+    /**
+     * MODULE 2: YouTube Search & Direct App/Web Launch
+     */
+    function handleYouTubeAction(res) {
+      const query = (res.youtubeQuery || '').trim();
+      const webUrl = query
+        ? `https://www.youtube.com/results?search_query=${encodeURIComponent(query)}`
+        : 'https://www.youtube.com';
+
+      // Explicit Android Chrome Intent URI to jump straight into native YouTube app
+      const androidIntentUrl = query
+        ? `intent://www.youtube.com/results?search_query=${encodeURIComponent(query)}#Intent;package=com.google.android.youtube;scheme=https;end`
+        : `intent://www.youtube.com/#Intent;package=com.google.android.youtube;scheme=https;end`;
+
+      const speech = res.reply || (query ? `Opening YouTube search for ${query}.` : 'Opening YouTube.');
+      const card = document.createElement('div');
+      card.className = 'mt-3 rounded-2xl bg-slate-950/85 border border-rose-500/35 p-3.5 space-y-3';
+
+      const isAndroid = state.platform === 'android';
+      card.innerHTML = `
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <span class="text-xs font-mono uppercase px-2 py-0.5 rounded-md bg-rose-500/15 text-rose-300 border border-rose-500/30">▶️ YOUTUBE ${res.action === 'YOUTUBE_PLAY' ? 'PLAY' : 'SEARCH'}</span>
+            <p class="text-sm sm:text-base font-semibold text-white mt-1.5">${escapeHtml(query || 'YouTube Home')}</p>
+            <p class="text-[11px] font-mono text-slate-400 truncate max-w-[260px] sm:max-w-md">${escapeHtml(webUrl)}</p>
+          </div>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <a href="${webUrl}" target="_blank" rel="noopener noreferrer" data-yt-open="web"
+            class="flex-1 min-w-[140px] py-2.5 px-4 rounded-xl bg-gradient-to-r from-rose-500 to-red-600 hover:from-rose-400 hover:to-red-500 text-white font-semibold text-xs text-center flex items-center justify-center gap-1.5 transition active:scale-95 shadow-[0_0_14px_rgba(244,63,94,0.3)]">
+            ▶️ ${isAndroid ? 'Open in YouTube' : 'Open YouTube in New Tab'}
+          </a>
+          ${isAndroid ? `
+            <a href="${androidIntentUrl}" data-yt-open="intent"
+              class="py-2.5 px-3.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-rose-400/30 text-rose-200 font-medium text-xs transition active:scale-95">
+              Force App Intent
+            </a>
+          ` : ''}
+        </div>
+      `;
+
+      card.querySelectorAll('[data-yt-open]').forEach(el => {
+        el.addEventListener('click', () => {
+          playHudTone('confirm');
+          addAuditLog('YOUTUBE', `Opened YouTube query "${query || 'home'}"`, 'EXECUTED');
+        });
+      });
+
+      appendJarvisMessage(speech, card);
+      speakText(speech);
+      addAuditLog('YOUTUBE', `Prepared YouTube search: "${query || 'home'}"`, 'READY');
+
+      // Optional auto-open if user enabled it in Settings
+      if (state.settings.autoYouTube) {
+        const opened = window.open(webUrl, '_blank', 'noopener,noreferrer');
+        if (!opened) {
+          showToast('Browser blocked auto-popup. Tap "Open YouTube" in the card.', 'amber');
+        } else {
+          addAuditLog('YOUTUBE', `Auto-opened YouTube for "${query}"`, 'AUTO');
+        }
+      }
+    }
+
+    /**
+     * MODULE 3: Safety-Gated UPI Payments (Android upi://pay + Laptop Live Scannable QR)
+     */
+    function handleUpiAction(res) {
+      const amount = Number(res.amountInr || 0);
+      const cap = Number(state.settings.upiCapInr || 5000);
+      const note = (res.note || 'Jarvis Payment').trim();
+
+      // 1. Resolve VPA deterministically from spoken VPA OR Trusted UPI Payee Vault
+      let resolvedName = (res.payeeName || '').trim();
+      let resolvedVpa = (res.payeeVpa || '').trim();
+      let isTrustedVault = false;
+
+      if (!resolvedVpa && resolvedName) {
+        const matches = resolvePayeeFuzzy(resolvedName);
+        if (matches.length > 0) {
+          resolvedName = matches[0].name;
+          resolvedVpa = matches[0].vpa;
+          isTrustedVault = true;
+        }
+      } else if (resolvedVpa) {
+        const existing = state.payees.find(p => p.vpa.toLowerCase() === resolvedVpa.toLowerCase());
+        if (existing) {
+          resolvedName = existing.name;
+          isTrustedVault = true;
+        }
+      }
+
+      // 2. Hard Deterministic Policy Checks (Never bypass!)
+      if (!resolvedVpa || !VPA_REGEX.test(resolvedVpa)) {
+        const msg = resolvedName
+          ? `I couldn't find a saved UPI ID for "${resolvedName}". Add them to your UPI Vault or speak their full UPI ID (for example, name@okicici).`
+          : `Please specify a valid UPI ID (e.g., shop@okaxis) or a payee saved in your UPI Vault.`;
+        appendJarvisMessage(msg);
+        speakText(msg);
+        playHudTone('warn');
+        addAuditLog('UPI_POLICY', `Blocked: missing/invalid VPA for "${resolvedName || '?'}"`, 'BLOCKED');
+        return;
+      }
+
+      if (!Number.isFinite(amount) || amount <= 0) {
+        const msg = `How much in rupees would you like to send to ${resolvedName} (${resolvedVpa})?`;
+        appendJarvisMessage(msg);
+        speakText(msg);
+        return;
+      }
+
+      if (amount > cap) {
+        const msg = `Security Policy Block: ₹${amount.toLocaleString('en-IN')} exceeds your Jarvis single-transaction safety cap of ₹${cap.toLocaleString('en-IN')}. You can adjust the cap in Settings if needed.`;
+        appendJarvisMessage(msg);
+        speakText(msg);
+        playHudTone('warn');
+        addAuditLog('UPI_POLICY', `Blocked ₹${amount} > cap ₹${cap} for ${resolvedVpa}`, 'BLOCKED');
+        return;
+      }
+
+      // 3. Build compliant upi://pay URI
+      const upiUri = buildUpiUri({ vpa: resolvedVpa, name: resolvedName || resolvedVpa.split('@')[0], amountInr: amount, note });
+      const isAndroid = state.platform === 'android';
+      const qrContainerId = `upi-qr-${Date.now()}`;
+
+      // App-specific Android Intents (for one-tap selection on Android Chrome)
+      const queryPart = upiUri.replace(/^upi:\/\/pay\?/, '');
+      const gpayIntent = `intent://pay?${queryPart}#Intent;scheme=upi;package=com.google.android.apps.nbu.paisa.user;end`;
+      const phonepeIntent = `intent://pay?${queryPart}#Intent;scheme=upi;package=com.phonepe.app;end`;
+      const paytmIntent = `intent://pay?${queryPart}#Intent;scheme=upi;package=net.one97.paytm;end`;
+      const bhimIntent = `intent://pay?${queryPart}#Intent;scheme=upi;package=in.org.npci.upiapp;end`;
+
+      const card = document.createElement('div');
+      card.className = 'mt-3 rounded-2xl bg-slate-950/90 border border-emerald-500/40 p-4 space-y-3.5 shadow-[0_0_24px_rgba(16,185,129,0.12)]';
+
+      card.innerHTML = `
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="text-[11px] font-mono uppercase px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-300 border border-emerald-500/35">💸 UPI PAYMENT GATE</span>
+              <span class="text-[10px] font-mono px-2 py-0.5 rounded-md ${isTrustedVault ? 'bg-cyan-500/15 text-cyan-300 border border-cyan-500/30' : 'bg-amber-500/15 text-amber-300 border border-amber-500/30'}">
+                ${isTrustedVault ? '✓ TRUSTED VAULT' : '⚠ UNSAVED VPA'}
+              </span>
+            </div>
+            <p class="text-base font-bold text-white mt-2">${escapeHtml(resolvedName || 'UPI Payee')}</p>
+            <p class="text-xs font-mono text-emerald-300 break-all">${escapeHtml(resolvedVpa)}</p>
+          </div>
+          <div class="text-right shrink-0">
+            <p class="text-[10px] font-mono text-slate-400 uppercase">Amount</p>
+            <p class="text-xl font-bold font-mono text-emerald-400">₹${amount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between text-[11px] bg-slate-900/90 border border-slate-800 rounded-xl px-3 py-2 text-slate-300">
+          <span class="truncate">Note: <strong class="text-slate-100">${escapeHtml(note)}</strong></span>
+          <span class="font-mono text-emerald-400 shrink-0 ml-2">CAP OK ≤ ₹${cap.toLocaleString('en-IN')}</span>
+        </div>
+
+        <!-- Step 1: Explicit Human Verification Gate -->
+        <div class="upi-gate-step space-y-2">
+          <p class="text-[11px] text-amber-200/90 leading-relaxed">
+            🛡️ <strong>RBI/NPCI Safety Check:</strong> Verify payee name, VPA, and amount above. Jarvis will never enter your UPI PIN—final authorization happens inside your UPI app.
+          </p>
+          <button type="button" class="upi-authorize-btn w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-500 hover:from-emerald-400 hover:to-cyan-400 text-slate-950 font-bold text-xs sm:text-sm transition active:scale-95 shadow-[0_0_16px_rgba(16,185,129,0.3)]">
+            ✓ Confirm Details & Unlock Payment ${isAndroid ? 'Handoff' : 'QR'}
+          </button>
+        </div>
+
+        <!-- Step 2: Unlocked Payment Execution Controls -->
+        <div class="upi-exec-step hidden space-y-3 pt-1">
+          ${isAndroid ? `
+            <a href="${upiUri}" data-upi-exec="generic"
+              class="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-bold text-sm text-center block transition active:scale-95">
+              ⚡ Open Default UPI App (Pay ₹${amount.toFixed(2)})
+            </a>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+              <a href="${gpayIntent}" data-upi-exec="GPay" class="py-2 px-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-center text-xs font-medium text-slate-100">GPay</a>
+              <a href="${phonepeIntent}" data-upi-exec="PhonePe" class="py-2 px-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-center text-xs font-medium text-slate-100">PhonePe</a>
+              <a href="${paytmIntent}" data-upi-exec="Paytm" class="py-2 px-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-center text-xs font-medium text-slate-100">Paytm</a>
+              <a href="${bhimIntent}" data-upi-exec="BHIM" class="py-2 px-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-center text-xs font-medium text-slate-100">BHIM</a>
+            </div>
+            <div class="flex gap-2">
+              <button type="button" data-copy-vpa="${escapeHtml(resolvedVpa)}"
+                class="flex-1 py-2 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-[11px] font-mono text-cyan-300 transition">
+                📋 P2P Fallback: Copy VPA
+              </button>
+              <button type="button" data-show-upi-qr="true"
+                class="py-2 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-[11px] font-mono text-slate-300 transition">
+                Show QR
+              </button>
+            </div>
+            <div id="${qrContainerId}" class="hidden text-center pt-2 border-t border-slate-800">
+              <div class="qr-box inline-block bg-white p-3 rounded-xl"></div>
+            </div>
+          ` : `
+            <div id="${qrContainerId}" class="text-center p-3 rounded-2xl bg-slate-900/95 border border-emerald-500/30 space-y-2.5">
+              <p class="text-xs font-semibold text-emerald-300">📱 Scan with GPay / PhonePe / Paytm / BHIM on your Phone</p>
+              <div class="qr-box inline-block bg-white p-3 rounded-xl shadow-lg"></div>
+              <p class="text-[11px] text-slate-400">Encodes exact payee, ₹${amount.toFixed(2)} amount, and note.</p>
+              <div class="flex flex-wrap justify-center gap-2 pt-1">
+                <button type="button" data-copy-vpa="${escapeHtml(resolvedVpa)}"
+                  class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-mono text-cyan-300">
+                  📋 Copy VPA
+                </button>
+                <a href="${upiUri}" data-upi-exec="desktop-uri"
+                  class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-mono text-emerald-300">
+                  Open upi:// link
+                </a>
+              </div>
+            </div>
+          `}
+        </div>
+      `;
+
+      const authorizeBtn = card.querySelector('.upi-authorize-btn');
+      const gateStep = card.querySelector('.upi-gate-step');
+      const execStep = card.querySelector('.upi-exec-step');
+
+      authorizeBtn.addEventListener('click', () => {
+        playHudTone('confirm');
+        gateStep.classList.add('hidden');
+        execStep.classList.remove('hidden');
+        addAuditLog('UPI_AUTH', `User approved ₹${amount.toFixed(2)} to ${resolvedVpa}`, 'UNLOCKED');
+
+        // On laptop/desktop, render scannable UPI QR immediately upon authorization
+        if (!isAndroid) {
+          const qrBox = card.querySelector(`#${qrContainerId} .qr-box`);
+          if (qrBox && !qrBox.dataset.rendered) {
+            renderQrInto(qrBox, upiUri, 180);
+            qrBox.dataset.rendered = 'true';
+          }
+        }
+      });
+
+      card.querySelector('[data-copy-vpa]')?.addEventListener('click', () => {
+        copyToClipboard(resolvedVpa, 'UPI VPA copied (paste in your UPI app)');
+        addAuditLog('UPI_FALLBACK', `Copied VPA ${resolvedVpa} for P2P fallback`, 'COPIED');
+      });
+
+      card.querySelector('[data-show-upi-qr]')?.addEventListener('click', () => {
+        const container = card.querySelector(`#${qrContainerId}`);
+        container.classList.toggle('hidden');
+        const qrBox = container.querySelector('.qr-box');
+        if (qrBox && !qrBox.dataset.rendered) {
+          renderQrInto(qrBox, upiUri, 172);
+          qrBox.dataset.rendered = 'true';
+        }
+      });
+
+      card.querySelectorAll('[data-upi-exec]').forEach(el => {
+        el.addEventListener('click', () => {
+          const appName = el.getAttribute('data-upi-exec');
+          addAuditLog('UPI_INTENT', `Launched ${appName} for ₹${amount.toFixed(2)} → ${resolvedVpa}`, 'HANDOFF');
+          showToast('Opening UPI app... Complete payment with your PIN or biometric.', 'emerald');
+        });
+      });
+
+      const speech = `Payment ready: ${amount} rupees to ${resolvedName || resolvedVpa}. Please review and confirm on screen to proceed.`;
+      appendJarvisMessage(speech, card);
+      speakText(speech);
+      addAuditLog('UPI_PREP', `Validated ₹${amount.toFixed(2)} → ${resolvedVpa}`, 'AWAITING_AUTH');
+    }
+
+    function handleSaveContactAction(res) {
+      const name = (res.contactName || '').trim();
+      const phone = sanitizePhone(res.phoneNumber);
+      if (!name || phone.length < 3) {
+        const msg = 'To save a contact, please provide both a name and a valid phone number.';
+        appendJarvisMessage(msg);
+        speakText(msg);
+        return;
+      }
+      state.contacts.unshift({ id: `c_${Date.now()}`, name, alias: '', phone });
+      persistState();
+      renderContacts();
+      const msg = res.reply || `Saved ${name} (${phone}) to your Contacts Vault.`;
+      appendJarvisMessage(msg);
+      speakText(msg);
+      playHudTone('confirm');
+      addAuditLog('VAULT', `Added contact ${name} (${phone})`, 'SAVED');
+    }
+
+    function handleSavePayeeAction(res) {
+      const name = (res.payeeName || '').trim();
+      const vpa = (res.payeeVpa || '').trim();
+      if (!name || !VPA_REGEX.test(vpa)) {
+        const msg = 'Please provide a payee name and a valid UPI ID (such as shop@okaxis).';
+        appendJarvisMessage(msg);
+        speakText(msg);
+        return;
+      }
+      state.payees.unshift({ id: `p_${Date.now()}`, name, vpa });
+      persistState();
+      renderPayees();
+      const msg = res.reply || `Saved ${name} (${vpa}) to your Trusted UPI Vault.`;
+      appendJarvisMessage(msg);
+      speakText(msg);
+      playHudTone('confirm');
+      addAuditLog('VAULT', `Added UPI payee ${name} (${vpa})`, 'SAVED');
+    }
+
+    function renderQrInto(element, text, size = 176) {
+      element.innerHTML = '';
+      try {
+        if (typeof QRCode !== 'undefined') {
+          new QRCode(element, {
+            text,
+            width: size,
+            height: size,
+            colorDark: '#050a14',
+            colorLight: '#ffffff',
+            correctLevel: QRCode.CorrectLevel.M
+          });
+        } else {
+          element.innerHTML = `<p class="text-xs text-slate-900 p-2 font-mono break-all">${escapeHtml(text)}</p>`;
+        }
+      } catch (_) {
+        element.innerHTML = `<p class="text-xs text-slate-900 p-2 font-mono break-all">${escapeHtml(text)}</p>`;
+      }
+    }
+
+    // =========================================================================
+    // 9. CHAT STREAM RENDERING
+    // =========================================================================
+    function appendUserMessage(text) {
+      const stream = document.getElementById('chatStream');
+      const row = document.createElement('div');
+      row.className = 'flex justify-end';
+      row.innerHTML = `
+        <div class="max-w-[85%] sm:max-w-[75%] rounded-2xl rounded-tr-sm bg-gradient-to-br from-cyan-500/20 to-blue-600/20 border border-cyan-400/35 px-4 py-2.5 text-sm text-cyan-50 shadow-md">
+          <p class="leading-relaxed whitespace-pre-wrap">${escapeHtml(text)}</p>
+        </div>
+      `;
+      stream.appendChild(row);
+      stream.scrollTop = stream.scrollHeight;
+    }
+
+    function appendJarvisMessage(text, actionNode = null) {
+      const stream = document.getElementById('chatStream');
+      const row = document.createElement('div');
+      row.className = 'flex justify-start';
+
+      const bubble = document.createElement('div');
+      bubble.className = 'max-w-[94%] sm:max-w-[82%] rounded-2xl rounded-tl-sm glass-panel border border-slate-700/80 px-4 py-3 text-sm text-slate-100 shadow-lg';
+      bubble.innerHTML = `
+        <div class="flex items-center gap-2 mb-1">
+          <span class="w-2 h-2 rounded-full bg-cyan-400 shadow-[0_0_8px_#22d3ee]"></span>
+          <span class="text-[10px] font-mono font-bold tracking-widest text-cyan-300 uppercase">J.A.R.V.I.S.</span>
+          <span class="text-[10px] font-mono text-slate-500">${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+        </div>
+        <p class="leading-relaxed text-slate-100 whitespace-pre-wrap">${escapeHtml(text)}</p>
+      `;
+
+      if (actionNode) bubble.appendChild(actionNode);
+      row.appendChild(bubble);
+      stream.appendChild(row);
+      stream.scrollTop = stream.scrollHeight;
+    }
+
+    // =========================================================================
+    // 10. VAULT RENDERING (Contacts, UPI Payees, Audit Logs)
+    // =========================================================================
+    function renderContacts() {
+      const list = document.getElementById('contactsList');
+      if (state.contacts.length === 0) {
+        list.innerHTML = `<p class="text-xs text-slate-500 text-center py-6">No contacts saved yet.</p>`;
+        return;
+      }
+      list.innerHTML = '';
+      state.contacts.forEach(c => {
+        const item = document.createElement('div');
+        item.className = 'rounded-xl bg-slate-900/80 border border-slate-800 hover:border-cyan-500/35 p-2.5 flex items-center justify-between gap-2 transition';
+        item.innerHTML = `
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5">
+              <p class="text-xs font-semibold text-slate-100 truncate">${escapeHtml(c.name)}</p>
+              ${c.alias ? `<span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-cyan-500/15 text-cyan-300">${escapeHtml(c.alias)}</span>` : ''}
+            </div>
+            <p class="text-[11px] font-mono text-slate-400 truncate">${escapeHtml(c.phone)}</p>
+          </div>
+          <div class="flex items-center gap-1 shrink-0">
+            <button type="button" data-quick-call="${escapeHtml(c.name)}"
+              class="p-2 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 text-xs transition" title="Ask Jarvis to call">
+              📞
+            </button>
+            <button type="button" data-del-contact="${escapeHtml(c.id)}"
+              class="p-2 rounded-lg bg-slate-800 hover:bg-rose-500/20 text-slate-400 hover:text-rose-300 text-xs transition" title="Delete contact">
+              ✕
+            </button>
+          </div>
+        `;
+        item.querySelector('[data-quick-call]').addEventListener('click', () => {
+          closeMobileVault();
+          handleUserCommand(`Call ${c.name}`);
+        });
+        item.querySelector('[data-del-contact]').addEventListener('click', () => {
+          state.contacts = state.contacts.filter(x => x.id !== c.id);
+          persistState();
+          renderContacts();
+          showToast(`Removed ${c.name}`, 'amber');
+        });
+        list.appendChild(item);
+      });
+    }
+
+    function renderPayees() {
+      const list = document.getElementById('payeesList');
+      document.getElementById('vaultCapDisplay').textContent = `₹${Number(state.settings.upiCapInr).toLocaleString('en-IN')} / txn`;
+      if (state.payees.length === 0) {
+        list.innerHTML = `<p class="text-xs text-slate-500 text-center py-6">No trusted UPI payees saved yet.</p>`;
+        return;
+      }
+      list.innerHTML = '';
+      state.payees.forEach(p => {
+        const item = document.createElement('div');
+        item.className = 'rounded-xl bg-slate-900/80 border border-slate-800 hover:border-emerald-500/35 p-2.5 flex items-center justify-between gap-2 transition';
+        item.innerHTML = `
+          <div class="min-w-0">
+            <p class="text-xs font-semibold text-slate-100 truncate">${escapeHtml(p.name)}</p>
+            <p class="text-[11px] font-mono text-emerald-300/90 truncate">${escapeHtml(p.vpa)}</p>
+          </div>
+          <div class="flex items-center gap-1 shrink-0">
+            <button type="button" data-quick-pay="${escapeHtml(p.name)}"
+              class="px-2.5 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 text-[11px] font-mono font-medium transition">
+              Pay
+            </button>
+            <button type="button" data-del-payee="${escapeHtml(p.id)}"
+              class="p-1.5 rounded-lg bg-slate-800 hover:bg-rose-500/20 text-slate-400 hover:text-rose-300 text-xs transition" title="Delete payee">
+              ✕
+            </button>
+          </div>
+        `;
+        item.querySelector('[data-quick-pay]').addEventListener('click', () => {
+          closeMobileVault();
+          const input = document.getElementById('commandInput');
+          input.value = `Pay ₹100 to ${p.name} via UPI`;
+          input.focus();
+          showToast('Edit amount if needed and press Send', 'cyan');
+        });
+        item.querySelector('[data-del-payee]').addEventListener('click', () => {
+          state.payees = state.payees.filter(x => x.id !== p.id);
+          persistState();
+          renderPayees();
+          showToast(`Removed payee ${p.name}`, 'amber');
+        });
+        list.appendChild(item);
+      });
+    }
+
+    function renderAuditLogs() {
+      const list = document.getElementById('auditLogList');
+      if (state.logs.length === 0) {
+        list.innerHTML = `<p class="text-slate-500 text-center py-6">No events logged yet.</p>`;
+        return;
+      }
+      list.innerHTML = '';
+      state.logs.forEach(log => {
+        const badgeColor =
+          log.status === 'BLOCKED' ? 'text-rose-300 bg-rose-500/15' :
+          log.status === 'EXECUTED' || log.status === 'HANDOFF' || log.status === 'UNLOCKED' ? 'text-emerald-300 bg-emerald-500/15' :
+          'text-cyan-300 bg-cyan-500/15';
+
+        const el = document.createElement('div');
+        el.className = 'rounded-xl bg-slate-900/75 border border-slate-800/90 p-2 space-y-1';
+        el.innerHTML = `
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-bold text-slate-200">${escapeHtml(log.category)}</span>
+            <span class="px-1.5 py-0.5 rounded text-[10px] ${badgeColor}">${escapeHtml(log.status)}</span>
+          </div>
+          <p class="text-slate-400 leading-snug break-words">${escapeHtml(log.detail)}</p>
+          <p class="text-[10px] text-slate-600">${escapeHtml(log.time)}</p>
+        `;
+        list.appendChild(el);
+      });
+    }
+
+    // =========================================================================
+    // 11. RESPONSIVE ARC REACTOR AUDIO VISUALIZER CANVAS
+    // =========================================================================
+    let canvasEl, canvasCtx, animPhase = 0;
+
+    function resizeVisualizerCanvas() {
+      const container = document.getElementById('visualizerContainer');
+      if (!container || !canvasEl) return;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const rect = container.getBoundingClientRect();
+      canvasEl.width = Math.max(80, Math.floor(rect.width * dpr));
+      canvasEl.height = Math.max(80, Math.floor(rect.height * dpr));
+      canvasCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    function animateArcReactor() {
+      if (!canvasEl || !canvasCtx) return;
+      const rect = canvasEl.getBoundingClientRect();
+      const w = rect.width;
+      const h = rect.height;
+      const cx = w / 2;
+      const cy = h / 2;
+      const baseR = Math.min(w, h) * 0.34;
+
+      canvasCtx.clearRect(0, 0, w, h);
+
+      const speed =
+        state.coreMode === 'thinking' ? 0.09 :
+        state.coreMode === 'listening' ? 0.065 :
+        state.coreMode === 'speaking' ? 0.075 : 0.022;
+      animPhase += speed;
+      const persona = getActivePersona();
+      const colorMain =
+        state.coreMode === 'listening' ? '#22d3ee' :
+        state.coreMode === 'thinking' ? '#f59e0b' :
+        state.coreMode === 'speaking' ? persona.color : persona.color;
+
+      const pulseAmp =
+        state.coreMode === 'listening' ? 5.5 :
+        state.coreMode === 'speaking' ? 4.5 :
+        state.coreMode === 'thinking' ? 3.0 : 1.5;
+
+      const dynamicR = baseR + Math.sin(animPhase * 2.2) * pulseAmp;
+
+      // Ambient Glow
+      const grad = canvasCtx.createRadialGradient(cx, cy, baseR * 0.15, cx, cy, baseR * 1.45);
+      grad.addColorStop(0, `${colorMain}55`);
+      grad.addColorStop(0.6, `${colorMain}18`);
+      grad.addColorStop(1, 'transparent');
+      canvasCtx.fillStyle = grad;
+      canvasCtx.beginPath();
+      canvasCtx.arc(cx, cy, baseR * 1.45, 0, Math.PI * 2);
+      canvasCtx.fill();
+
+      // Outer Segmented HUD Ring
+      canvasCtx.save();
+      canvasCtx.translate(cx, cy);
+      canvasCtx.rotate(animPhase * 0.6);
+      canvasCtx.strokeStyle = colorMain;
+      canvasCtx.lineWidth = 2;
+      for (let i = 0; i < 6; i++) {
+        const a1 = (i * Math.PI) / 3 + 0.12;
+        const a2 = a1 + Math.PI / 3 - 0.24;
+        canvasCtx.beginPath();
+        canvasCtx.arc(0, 0, baseR * 1.18, a1, a2);
+        canvasCtx.stroke();
+      }
+      canvasCtx.restore();
+
+      // Counter-rotating Inner Technical Ring
+      canvasCtx.save();
+      canvasCtx.translate(cx, cy);
+      canvasCtx.rotate(-animPhase * 1.1);
+      canvasCtx.strokeStyle = 'rgba(186, 230, 253, 0.55)';
+      canvasCtx.setLineDash([4, 6]);
+      canvasCtx.lineWidth = 1.5;
+      canvasCtx.beginPath();
+      canvasCtx.arc(0, 0, dynamicR, 0, Math.PI * 2);
+      canvasCtx.stroke();
+      canvasCtx.restore();
+
+      // Core Energy Halo
+      canvasCtx.strokeStyle = colorMain;
+      canvasCtx.lineWidth = 2.5;
+      canvasCtx.beginPath();
+      canvasCtx.arc(cx, cy, baseR * 0.68 + Math.cos(animPhase * 3) * (pulseAmp * 0.4), 0, Math.PI * 2);
+      canvasCtx.stroke();
+
+      requestAnimationFrame(animateArcReactor);
+    }
+
+    function setCoreMode(mode) {
+      state.coreMode = mode;
+      const label = document.getElementById('coreStateText');
+      const map = {
+        idle: 'READY',
+        listening: 'LISTEN',
+        thinking: 'THINK',
+        speaking: 'SPEAK'
+      };
+      label.textContent = map[mode] || 'READY';
+    }
+
+    // =========================================================================
+    // 12. UI STATE SYNCHRONIZATION & EVENT BINDINGS
+    // =========================================================================
+    function updatePlatformUI() {
+      const icon = document.getElementById('platformIcon');
+      const label = document.getElementById('platformLabel');
+      if (state.platform === 'android') {
+        icon.textContent = '📱';
+        label.textContent = 'ANDROID';
+      } else {
+        icon.textContent = '💻';
+        label.textContent = 'LAPTOP';
+      }
+    }
+
+    function updateTtsUI() {
+      document.getElementById('ttsIconOn').classList.toggle('hidden', !state.settings.ttsEnabled);
+      document.getElementById('ttsIconOff').classList.toggle('hidden', state.settings.ttsEnabled);
+    }
+
+    function updateMicUI() {
+      const btn = document.getElementById('micBtn');
+      if (state.isListening) {
+        btn.classList.add('mic-pulse', 'bg-cyan-500', 'text-slate-950');
+        btn.classList.remove('bg-cyan-500/15', 'text-cyan-300');
+      } else {
+        btn.classList.remove('mic-pulse', 'bg-cyan-500', 'text-slate-950');
+        btn.classList.add('bg-cyan-500/15', 'text-cyan-300');
+      }
+    }
+
+    function updateWakeUI() {
+      const dot = document.getElementById('wakeDot');
+      const label = document.getElementById('wakeLabel');
+      if (state.wakeMode) {
+        dot.className = 'w-2 h-2 rounded-full bg-cyan-400 animate-ping';
+        label.textContent = 'Wake: "Hey Jarvis"';
+      } else {
+        dot.className = 'w-2 h-2 rounded-full bg-slate-500';
+        label.textContent = 'Wake: OFF';
+      }
+    }
+
+    function openMobileVault() {
+      document.getElementById('vaultDrawer').classList.remove('translate-x-full');
+      document.getElementById('vaultBackdrop').classList.remove('hidden');
+    }
+
+    function closeMobileVault() {
+      document.getElementById('vaultDrawer').classList.add('translate-x-full');
+      document.getElementById('vaultBackdrop').classList.add('hidden');
+    }
+
+    function updateGreetingByTime() {
+      const hr = new Date().getHours();
+      const greet = hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening';
+      const persona = getActivePersona();
+      document.getElementById('assistantHeadline').textContent = `${greet}. ${persona.name} is online.`;
+    }
+
+    function updatePersonaUI() {
+      const persona = getActivePersona();
+      const pillIcon = document.getElementById('personaPillIcon');
+      const pillName = document.getElementById('personaPillName');
+      const pillBtn = document.getElementById('personaPickerBtn');
+      if (pillIcon) pillIcon.textContent = persona.icon;
+      if (pillName) pillName.textContent = persona.name;
+      if (pillBtn) pillBtn.style.borderColor = `${persona.color}66`;
+
+      const engineLabel = document.getElementById('personaModalEngineLabel');
+      const toggleEngineBtn = document.getElementById('quickToggleEngineBtn');
+      if (engineLabel && toggleEngineBtn) {
+        const isGemini = state.settings.voiceEngine === 'gemini';
+        engineLabel.textContent = isGemini ? 'Gemini HD Neural Voice' : 'Instant Browser TTS';
+        toggleEngineBtn.textContent = isGemini ? 'Switch to Instant Browser TTS' : 'Switch to Gemini HD Voice';
+      }
+      updateGreetingByTime();
+    }
+
+    function selectPersona(personaId, announce = true) {
+      if (!VOICE_PERSONAS[personaId]) return;
+      state.settings.persona = personaId;
+      persistState();
+      updatePersonaUI();
+      renderPersonaModal();
+
+      const p = VOICE_PERSONAS[personaId];
+      playHudTone('confirm');
+      showToast(`Voice persona switched to ${p.icon} ${p.name}`, 'cyan');
+      addAuditLog('PERSONA', `Activated ${p.name} (Gemini voice: ${p.geminiVoice})`, 'ACTIVE');
+      if (announce) {
+        speakText(p.sampleLine, personaId, true);
+      }
+    }
+
+    function renderPersonaModal() {
+      const grid = document.getElementById('personaGrid');
+      if (!grid) return;
+      const activeId = state.settings.persona || 'jarvis';
+      grid.innerHTML = '';
+
+      Object.values(VOICE_PERSONAS).forEach(p => {
+        const isActive = p.id === activeId;
+        const card = document.createElement('div');
+        card.className = `rounded-2xl p-3.5 border transition flex flex-col justify-between gap-3 ${
+          isActive
+            ? 'bg-slate-900/95 border-cyan-400/70 shadow-[0_0_20px_rgba(34,211,238,0.16)]'
+            : 'bg-slate-950/75 border-slate-800 hover:border-slate-600'
+        }`;
+
+        card.innerHTML = `
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="w-8 h-8 rounded-xl flex items-center justify-center text-base shrink-0 border"
+                  style="background:${p.color}20; border-color:${p.color}55;">${p.icon}</span>
+                <div class="min-w-0">
+                  <p class="text-sm font-bold text-slate-100 truncate">${escapeHtml(p.name)}</p>
+                  <p class="text-[10px] font-mono text-slate-400">HD Voice: ${escapeHtml(p.geminiVoice)}</p>
+                </div>
+              </div>
+              ${isActive ? `<span class="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-400/40 shrink-0">ACTIVE</span>` : ''}
+            </div>
+            <p class="text-xs text-slate-300 leading-relaxed">${escapeHtml(p.tagline)}</p>
+          </div>
+
+          <div class="flex items-center gap-2 pt-1">
+            <button type="button" data-preview-persona="${p.id}"
+              class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-mono text-cyan-200 transition active:scale-95">
+              🔊 Preview
+            </button>
+            <button type="button" data-select-persona="${p.id}"
+              class="flex-1 py-2 px-3 rounded-xl text-xs font-semibold transition active:scale-95 ${
+                isActive
+                  ? 'bg-cyan-500/20 text-cyan-200 border border-cyan-400/40'
+                  : 'bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-slate-950'
+              }">
+              ${isActive ? '✓ Selected' : 'Activate Persona'}
+            </button>
+          </div>
+        `;
+
+        card.querySelector('[data-preview-persona]').addEventListener('click', () => {
+          showToast(`Previewing ${p.icon} ${p.name}...`, 'cyan');
+          speakText(p.sampleLine, p.id, true);
+        });
+
+        card.querySelector('[data-select-persona]').addEventListener('click', () => {
+          selectPersona(p.id, true);
+          const pm = document.getElementById('personaModal');
+          pm.classList.add('hidden');
+          pm.classList.remove('flex');
+        });
+
+        grid.appendChild(card);
+      });
+    }
+
+    async function importAndroidContacts() {
+      if ('contacts' in navigator && 'ContactsManager' in window) {
+        try {
+          const selected = await navigator.contacts.select(['name', 'tel'], { multiple: true });
+          let added = 0;
+          selected.forEach(c => {
+            const name = (c.name && c.name[0]) || 'Unknown';
+            const phone = sanitizePhone(c.tel && c.tel[0]);
+            if (phone && !state.contacts.some(x => x.phone === phone)) {
+              state.contacts.unshift({ id: `c_${Date.now()}_${added}`, name, alias: '', phone });
+              added++;
+            }
+          });
+          if (added > 0) {
+            persistState();
+            renderContacts();
+            showToast(`Imported ${added} contact(s) from your phone!`, 'emerald');
+            addAuditLog('VAULT', `Imported ${added} Android contacts via Contact Picker API`, 'IMPORTED');
+          }
+        } catch (_) {
+          showToast('Contact import cancelled.', 'amber');
+        }
+      } else {
+        showToast('Direct phone import works on Android Chrome. Use "+ Add Contact" on desktop.', 'cyan');
+      }
+    }
+
+    function bindEvents() {
+      // Command Form Submit
+      document.getElementById('commandForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        handleUserCommand(document.getElementById('commandInput').value);
+      });
+
+      // Voice Triggers
+      document.getElementById('micBtn').addEventListener('click', toggleMicListening);
+      document.getElementById('visualizerContainer').addEventListener('click', toggleMicListening);
+      document.getElementById('wakeWordBtn').addEventListener('click', toggleWakeWordMode);
+
+      // Voice Persona Studio Modal
+      const personaModal = document.getElementById('personaModal');
+      document.getElementById('personaPickerBtn').addEventListener('click', () => {
+        updatePersonaUI();
+        renderPersonaModal();
+        personaModal.classList.remove('hidden');
+        personaModal.classList.add('flex');
+      });
+      document.getElementById('closePersonaModalBtn').addEventListener('click', () => {
+        personaModal.classList.add('hidden');
+        personaModal.classList.remove('flex');
+      });
+      personaModal.addEventListener('click', (e) => {
+        if (e.target === personaModal) {
+          personaModal.classList.add('hidden');
+          personaModal.classList.remove('flex');
+        }
+      });
+      document.getElementById('quickToggleEngineBtn').addEventListener('click', () => {
+        state.settings.voiceEngine = state.settings.voiceEngine === 'gemini' ? 'browser' : 'gemini';
+        persistState();
+        updatePersonaUI();
+        showToast(
+          state.settings.voiceEngine === 'gemini'
+            ? 'Switched to Gemini HD Neural Voices (Studio quality)'
+            : 'Switched to Instant Browser TTS (Zero-latency offline)',
+          'cyan'
+        );
+      });
+
+      // Quick Command Chips
+      document.querySelectorAll('[data-quick-cmd]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          handleUserCommand(btn.getAttribute('data-quick-cmd'));
+        });
+      });
+
+      // Platform Simulator Toggle (Android <-> Laptop)
+      document.getElementById('platformToggleBtn').addEventListener('click', () => {
+        state.platform = state.platform === 'android' ? 'desktop' : 'android';
+        updatePlatformUI();
+        showToast(
+          state.platform === 'android'
+            ? 'Switched to Android Phone mode (Direct Dial, YouTube Intents & UPI App Links)'
+            : 'Switched to Laptop mode (Phone Link, New Tab YouTube & Scannable UPI QR)',
+          'cyan'
+        );
+      });
+
+      // Voice Output Mute Toggle
+      document.getElementById('ttsToggleBtn').addEventListener('click', () => {
+        state.settings.ttsEnabled = !state.settings.ttsEnabled;
+        if (!state.settings.ttsEnabled) stopSpeaking();
+        persistState();
+        updateTtsUI();
+        showToast(state.settings.ttsEnabled ? 'Jarvis voice enabled' : 'Jarvis voice muted', 'cyan');
+      });
+
+      // Mobile Vault Drawer
+      document.getElementById('openVaultBtn').addEventListener('click', openMobileVault);
+      document.getElementById('closeVaultBtn').addEventListener('click', closeMobileVault);
+      document.getElementById('vaultBackdrop').addEventListener('click', closeMobileVault);
+
+      // Vault Tabs
+      document.querySelectorAll('.vault-tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const target = btn.getAttribute('data-vault-tab');
+          document.querySelectorAll('.vault-tab-btn').forEach(b => {
+            const active = b === btn;
+            b.className = active
+              ? 'vault-tab-btn py-2 px-2 rounded-xl text-xs font-medium bg-cyan-500/20 text-cyan-200 border border-cyan-400/40 transition'
+              : 'vault-tab-btn py-2 px-2 rounded-xl text-xs font-medium text-slate-400 hover:text-slate-200 border border-transparent transition';
+          });
+          document.querySelectorAll('.vault-tab-panel').forEach(p => {
+            p.classList.toggle('hidden', p.id !== `tab-${target}`);
+          });
+        });
+      });
+
+      // Add Contact Form
+      document.getElementById('toggleAddContactBtn').addEventListener('click', () => {
+        document.getElementById('addContactForm').classList.toggle('hidden');
+      });
+      document.getElementById('cancelAddContactBtn').addEventListener('click', () => {
+        document.getElementById('addContactForm').classList.add('hidden');
+      });
+      document.getElementById('importAndroidContactsBtn').addEventListener('click', importAndroidContacts);
+      document.getElementById('addContactForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const name = document.getElementById('newContactName').value.trim();
+        const alias = document.getElementById('newContactAlias').value.trim();
+        const phone = sanitizePhone(document.getElementById('newContactPhone').value);
+        if (!name || phone.length < 3) {
+          showToast('Enter a valid name and phone number.', 'rose');
+          return;
+        }
+        state.contacts.unshift({ id: `c_${Date.now()}`, name, alias, phone });
+        persistState();
+        renderContacts();
+        e.target.reset();
+        e.target.classList.add('hidden');
+        showToast(`Saved ${name} to Contacts Vault`, 'emerald');
+        addAuditLog('VAULT', `Added contact ${name}`, 'SAVED');
+      });
+
+      // Add Payee Form
+      document.getElementById('toggleAddPayeeBtn').addEventListener('click', () => {
+        document.getElementById('addPayeeForm').classList.toggle('hidden');
+      });
+      document.getElementById('cancelAddPayeeBtn').addEventListener('click', () => {
+        document.getElementById('addPayeeForm').classList.add('hidden');
+      });
+      document.getElementById('addPayeeForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const name = document.getElementById('newPayeeName').value.trim();
+        const vpa = document.getElementById('newPayeeVpa').value.trim();
+        if (!name || !VPA_REGEX.test(vpa)) {
+          showToast('Enter a valid UPI ID format (e.g., name@okaxis).', 'rose');
+          return;
+        }
+        state.payees.unshift({ id: `p_${Date.now()}`, name, vpa });
+        persistState();
+        renderPayees();
+        e.target.reset();
+        e.target.classList.add('hidden');
+        showToast(`Saved ${name} (${vpa}) to UPI Vault`, 'emerald');
+        addAuditLog('VAULT', `Added UPI payee ${name} (${vpa})`, 'SAVED');
+      });
+
+      // Clear Audit Logs
+      document.getElementById('clearLogsBtn').addEventListener('click', () => {
+        state.logs = [];
+        persistState();
+        renderAuditLogs();
+      });
+
+      // Settings Modal
+      const modal = document.getElementById('settingsModal');
+      document.getElementById('openSettingsBtn').addEventListener('click', () => {
+        document.getElementById('settingLocale').value = state.settings.locale;
+        document.getElementById('settingVoiceEngine').value = state.settings.voiceEngine;
+        document.getElementById('settingPersona').value = state.settings.persona || 'jarvis';
+        document.getElementById('settingUpiCap').value = state.settings.upiCapInr;
+        document.getElementById('settingAutoYouTube').checked = !!state.settings.autoYouTube;
+        document.getElementById('settingSfx').checked = !!state.settings.sfx;
+        document.getElementById('settingCustomApiKey').value = state.settings.customApiKey || '';
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      });
+
+      document.getElementById('previewSettingPersonaBtn').addEventListener('click', () => {
+        const chosenId = document.getElementById('settingPersona').value;
+        const prevEngine = state.settings.voiceEngine;
+        state.settings.voiceEngine = document.getElementById('settingVoiceEngine').value;
+        const p = getActivePersona(chosenId);
+        showToast(`Previewing ${p.icon} ${p.name}...`, 'cyan');
+        speakText(p.sampleLine, chosenId, true);
+        state.settings.voiceEngine = prevEngine;
+      });
+
+      document.getElementById('closeSettingsBtn').addEventListener('click', () => {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      });
+
+      document.getElementById('saveSettingsBtn').addEventListener('click', () => {
+        state.settings.locale = document.getElementById('settingLocale').value;
+        state.settings.voiceEngine = document.getElementById('settingVoiceEngine').value;
+        state.settings.persona = document.getElementById('settingPersona').value;
+        const capVal = Math.max(1, Number(document.getElementById('settingUpiCap').value) || 5000);
+        state.settings.upiCapInr = capVal;
+        state.settings.autoYouTube = document.getElementById('settingAutoYouTube').checked;
+        state.settings.sfx = document.getElementById('settingSfx').checked;
+        state.settings.customApiKey = document.getElementById('settingCustomApiKey').value.trim();
+
+        persistState();
+        updatePersonaUI();
+        renderPersonaModal();
+        renderPayees();
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+        playHudTone('confirm');
+        showToast('Jarvis settings saved.', 'emerald');
+        addAuditLog('SETTINGS', `Updated persona=${state.settings.persona}, locale=${state.settings.locale}, UPI cap=₹${capVal}`, 'UPDATED');
+      });
+
+      // Responsive Canvas Resize
+      window.addEventListener('resize', resizeVisualizerCanvas);
+    }
+
+    // =========================================================================
+    // 13. INITIALIZATION ON WINDOW LOAD
+    // =========================================================================
+    window.onload = function () {
+      loadPersistedState();
+      updatePersonaUI();
+      updatePlatformUI();
+      updateTtsUI();
+      renderPersonaModal();
+      renderContacts();
+      renderPayees();
+      renderAuditLogs();
+      bindEvents();
+
+      // Initialize responsive Arc Reactor visualizer
+      canvasEl = document.getElementById('jarvisCanvas');
+      canvasCtx = canvasEl.getContext('2d');
+      resizeVisualizerCanvas();
+      animateArcReactor();
+
+      // Warm up speech synthesis voice list
+      if ('speechSynthesis' in window) {
+        window.speechSynthesis.getVoices();
+      }
+
+      // Initial Welcome Message
+      const modeHint = state.platform === 'android'
+        ? 'Android Mobile mode active: direct dialer, YouTube app links, and native UPI handoffs are ready.'
+        : 'Laptop mode active: YouTube launches in new tabs, calls connect via Phone Link or QR, and UPI payments generate instant scannable QR codes.';
+
+      appendJarvisMessage(
+        `At your service. ${modeHint} Add your real contacts and UPI payees in the Vault, or try one of the quick commands above.`
+      );
+      addAuditLog('SYSTEM', `Jarvis initialized in ${state.platform.toUpperCase()} mode`, 'ONLINE');
+    };
+  </script>
+</body>
+</html>
